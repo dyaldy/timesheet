@@ -63,12 +63,21 @@ Four claims in `.trae/documents/backend-framework-decision-and-build-plan.md` an
 | Testcontainers DB image | `postgres:latest` | **Pinned to `postgres:17`**, matching the local dev database. `latest` currently resolves to PostgreSQL 19, which Flyway has not been verified against. | `TestcontainersConfiguration.java`; tests ran on 17.12 |
 | `docker-compose.yml` Postgres image | `postgres:18.7-alpine`, with the data volume at `/var/lib/postgresql` | **`postgres:17`**, volume at `/var/lib/postgresql/data` | PRD §4 names only "PostgreSQL", no version. 17 is the only major actually verified here: the tests pin it, `V1`/`V2` applied cleanly on it, and the running `timesheet-postgres` container is 17 mounting `/var/lib/postgresql/data`. 18.7 was the outlier — never run against Flyway — so aligning the compose file to 17 keeps one tested version rather than introducing a second, unverified one. |
 
+### 2026-11-23 — Login by an inactive account → 401, same generic message
+
+**Decision (user, 2026-11-23).** A login attempt by an **inactive** account returns **401** with **the same message** as an unknown email or a wrong password (`"Invalid email or password"`). All three cases are indistinguishable in the response.
+
+**Why it was raised.** PRD §4/§5 fix the message for *unknown email* and *wrong password* (FR-AUTH-01) but say nothing about an account that exists and is disabled. The rules say to ask rather than guess, so it was asked; this records the answer.
+
+**Reason.** Extending the identical-message rule to inactive accounts keeps the login endpoint from disclosing which accounts exist and which are disabled. FR-AUTH-01 already requires the caller not be told which of email/password was wrong; a distinct status for "inactive" would leak an account's existence and state.
+
+**Evidence.** `AT01AuthTest` asserts the three failure bodies are byte-identical, and separately that a deactivated user loses access on the very next request (FR-AUTH-02) — see README, "Acceptance test results".
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
-These two are open. The PRD does not specify them and the rules say to ask rather than guess:
+This one is open. The PRD does not specify it and the rules say to ask rather than guess:
 
 1. **403 vs 404** when a non-owner requests another user's timesheet by id. Leaning **404** (do not disclose that the row exists). Needed by P6 / AT-04.
-2. **Status code for a login attempt by an inactive account.** Leaning **401**, with the same generic message used for an unknown email, so an inactive account is indistinguishable from a bad password. Needed by P2 / AT-01.
 
 ## Known limitations
 

@@ -18,6 +18,16 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      # The auth mechanism is the server-side session (see README, "Session
+      # mechanism"). `http-only` keeps the session id out of JavaScript;
+      # `same-site: lax` is enough for the localhost dev setup, where the SPA and
+      # the API differ only in port, so they are the same site.
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        http-only: true
+        same-site: lax
 
 management:
   endpoints:

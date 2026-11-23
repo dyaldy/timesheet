@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** Phases **P0** (skeleton & gates) and **P1** (schema & seed) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. Everything from P2 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
+> **Status:** Phases **P0** (skeleton & gates), **P1** (schema & seed) and **P2** (authentication) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. P2: `POST /api/auth/login`, `POST /api/auth/logout` (204) and `GET /api/me` on a server-side session — a User signs in, an unauthenticated visitor is sent to the login page, a wrong password / unknown email / inactive account all get the same 401, and a deactivated account loses access on its next request (FR-AUTH-01/02, AT-01). Everything from P3 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -42,6 +42,8 @@ timesheet/
 
 Backend package structure: `com.example.timesheet.api` (presentation) / `.service` (logic, permissions, transactions) / `.persistence` (entities, repositories).
 
+Frontend structure: `src/api` (the API client and shared wire types) / `src/features/<feature>` (auth so far) / `src/components` (the app shell) / `src/router.tsx` (the route table).
+
 ## Configuration
 
 All configuration comes from environment variables. Copy the example file and fill in local values:
@@ -58,6 +60,7 @@ default in `application.yml`, so the app starts without them:
 | `SPRING_DATASOURCE_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/timesheet` |
 | `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | Database credentials |
 | `SERVER_PORT` | Backend port (default `8080`) |
+| `SESSION_TIMEOUT` | Server-side session idle timeout, Spring duration format (default `30m`) |
 | `APP_CORS_ALLOWED_ORIGINS` | Comma-separated origins allowed to call the API with credentials (default `http://localhost:5173`) |
 
 The frontend reads `VITE_API_BASE_URL` from `frontend/.env` (see `frontend/.env.example`).
@@ -67,8 +70,10 @@ rather than calling the API.
 
 Every call to the backend goes through `frontend/src/api/client.ts`. It is the single
 place that reads the base URL and that always sends `credentials: 'include'`, so the
-session cookie travels with the request; a failed response is turned into an `ApiError`
-carrying its HTTP status for the caller to branch on.
+session cookie travels with the request; it also echoes the `XSRF-TOKEN` cookie back in
+the `X-XSRF-TOKEN` header on every non-GET request, which is what the backend's CSRF
+protection requires; a failed response is turned into an `ApiError` carrying its HTTP
+status for the caller to branch on.
 
 ## Setup
 
@@ -95,7 +100,22 @@ schema authority.
 
 ## Session mechanism
 
-Authentication uses a **server-side session** (`HttpSession`), so logging out or deactivating an account takes effect on the account's very next request (FR-AUTH-02). *(pending — the concrete cookie name, timeout, and session-fixation handling are documented here in Phase P2.)*
+Authentication uses a **server-side session** (`HttpSession`), so logging out or deactivating an account takes effect on the account's very next request (FR-AUTH-02). The concrete mechanism:
+
+| Aspect | Value |
+| --- | --- |
+| Implementation | Spring Security 7.1 with the servlet `HttpSession`; the identity lives in the session, not in a client-held token |
+| Session cookie | `JSESSIONID`, `HttpOnly`, `SameSite=Lax`; idle timeout `30m` (`SESSION_TIMEOUT`) |
+| Session fixation | The session id is rotated at login (`ChangeSessionIdAuthenticationStrategy`), so a session id chosen before login cannot be reused afterwards |
+| CSRF (SPA) | `csrf.spa()`: the backend writes a readable `XSRF-TOKEN` cookie and compares the `X-XSRF-TOKEN` header against it on every state-changing request (POST/PUT/PATCH/DELETE) |
+| Login | `POST /api/auth/login` returns the caller's own profile; the session is created here and stored with `HttpSessionSecurityContextRepository` (Spring Security 6+ no longer persists the context by itself) |
+| Logout | `POST /api/auth/logout` invalidates the session server-side and returns 204 |
+| Deactivation | `CurrentUserProvider.requireCurrent()` re-reads `active` from the database on **every** request, so a user deactivated while signed in gets 401 on their next request |
+| 401 / 403 | Requests that never reach a controller get the same `{"message": "..."}` body from the filter chain as the controllers produce: 401 unauthenticated, 403 forbidden |
+
+Why a session and not a token: FR-AUTH-02 requires the server to be able to end access before the client's credential would expire, and a server-side session can be invalidated on the spot. This is the deciding factor behind the framework choice — see [docs/decisions.md](docs/decisions.md).
+
+In development the SPA (`:5173`) and the API (`:8080`) are the same *site* (`localhost`), so the session cookie and the `XSRF-TOKEN` cookie travel between them; the CSRF cookie is readable from JavaScript only because the backend deliberately does not mark it `HttpOnly`.
 
 ## Seed accounts
 
@@ -138,7 +158,7 @@ npm run build                       # tsc -b (strict) + vite build
 ```
 
 Test names carry PRD IDs, e.g. `AT03_rejects_zero_duration`. The frontend has no test
-runner yet: the plan pins `vitest` for the first frontend test, and nothing in P0 or P1
+runner yet: the plan pins `vitest` for the first frontend test, and nothing through P2
 needs one.
 
 Integration tests need Docker running. In a restricted sandbox, Testcontainers' write of
@@ -147,4 +167,20 @@ passed; running the same command in your own terminal is unaffected.
 
 ## Acceptance test results
 
-*(pending — AT-01..AT-05 and AT-10 per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8.)*
+Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01 is already covered by the automated backend suite:
+
+| Test | PRD | Command | Result |
+| --- | --- | --- | --- |
+| AT-01 — authentication | FR-AUTH-01/02, §6 AT-01 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT01AuthTest` (9 tests) + `TimesheetApplicationTests`: `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
+
+`AT01AuthTest` drives the real filter chain over HTTP — session and CSRF included, no test-only bypass — and asserts:
+
+- an active account signs in and gets back only its own profile, never a `password_hash`;
+- `GET /api/me` without a session → 401;
+- wrong password, unknown email and an inactive account → the **same** 401 body (FR-AUTH-01, and the inactive-account decision in `docs/decisions.md`);
+- a login without a CSRF token → 403;
+- a structurally invalid login body → 400;
+- `POST /api/auth/logout` → 204 and the server-side session is genuinely invalidated;
+- an account deactivated while signed in → 401 on its very next request (FR-AUTH-02).
+
+*(AT-02..AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*

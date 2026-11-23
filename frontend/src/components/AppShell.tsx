@@ -1,0 +1,45 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useSession } from '../features/auth/session'
+
+/** The frame every signed-in page renders inside: header, user, logout, content. */
+export default function AppShell() {
+  const { user, logout } = useSession()
+  const navigate = useNavigate()
+
+  async function handleLogout() {
+    try {
+      await logout()
+    } catch {
+      // Even if the server call fails the local session is gone from the user's
+      // point of view; the route guard sends them to the login page either way.
+    }
+    navigate('/login', { replace: true })
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="app-header">
+        <span className="app-brand">Timesheet</span>
+        <nav className="app-nav">
+          <NavLink to="/" end>
+            Home
+          </NavLink>
+        </nav>
+        <div className="app-user">
+          {user !== null && (
+            <span className="app-user-name">
+              {user.name} · {user.role}
+            </span>
+          )}
+          <button type="button" onClick={() => void handleLogout()}>
+            Log out
+          </button>
+        </div>
+      </header>
+
+      <main className="app-main">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
