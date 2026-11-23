@@ -4,22 +4,25 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.example.timesheet.service.DuplicateEmailException;
+import com.example.timesheet.service.ForbiddenException;
 import com.example.timesheet.service.InvalidCredentialsException;
 import com.example.timesheet.service.NotAuthenticatedException;
+import com.example.timesheet.service.UserNotFoundException;
 
 /**
  * Turns the exceptions the service layer raises into HTTP responses, so no
  * controller has to catch anything: the API layer owns the status codes
  * (three-layer rule).
  *
- * <p>Only the errors P2 can produce are mapped. 403 (no role), 404, 409 and 503
- * get their handlers in the phases that introduce those failures. Errors raised
- * before a controller is reached — 401 with no session, 403 from the filter
- * chain — are answered in {@code config/SecurityConfig} instead.
+ * <p>Errors raised before a controller is reached — 401 with no session, 403
+ * from the filter chain — are answered in {@code config/SecurityConfig} instead.
+ * 503 (report data source not ready) gets its handler in the report phase.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -55,6 +58,41 @@ public class GlobalExceptionHandler {
 			.map(error -> error.getField() + ": " + error.getDefaultMessage())
 			.collect(Collectors.joining("; "));
 		return ResponseEntity.badRequest().body(new ApiErrorResponse(message.isEmpty() ? "Invalid request" : message));
+	}
+
+	/**
+	 * A body that is not valid JSON, or carries a value the target type does not
+	 * accept (an unknown {@code role} or {@code status}, for instance). 400, so a
+	 * bad enum value is not answered as a 500.
+	 */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	ResponseEntity<ApiErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+		return ResponseEntity.badRequest().body(new ApiErrorResponse("Malformed or invalid request body"));
+	}
+
+	/**
+	 * Creating an account with an email that is already in use — FR-USER-01. 409,
+	 * the status the PRD maps to an email conflict.
+	 */
+	@ExceptionHandler(DuplicateEmailException.class)
+	ResponseEntity<ApiErrorResponse> handleDuplicateEmail(DuplicateEmailException exception) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiErrorResponse(exception.getMessage()));
+	}
+
+	/** Patching an account that does not exist. 404. */
+	@ExceptionHandler(UserNotFoundException.class)
+	ResponseEntity<ApiErrorResponse> handleUserNotFound(UserNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(exception.getMessage()));
+	}
+
+	/**
+	 * An operation the caller's role does not allow, or one that would break a
+	 * business invariant (deactivating your own account, removing the last active
+	 * admin). 403.
+	 */
+	@ExceptionHandler(ForbiddenException.class)
+	ResponseEntity<ApiErrorResponse> handleForbidden(ForbiddenException exception) {
+		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiErrorResponse(exception.getMessage()));
 	}
 
 }

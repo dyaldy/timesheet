@@ -73,6 +73,16 @@ Four claims in `.trae/documents/backend-framework-decision-and-build-plan.md` an
 
 **Evidence.** `AT01AuthTest` asserts the three failure bodies are byte-identical, and separately that a deactivated user loses access on the very next request (FR-AUTH-02) — see README, "Acceptance test results".
 
+### 2026-11-23 — P3 user management: email normalization and admin safety guards
+
+Two points the PRD leaves open for `POST`/`PATCH /api/users`. Both were asked before coding; these record the answers.
+
+**1. Email is normalized (trim + lowercase) on write, and login normalizes the same way.**
+PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-sensitive. `UserService.create` stores `email.trim().toLowerCase(Locale.ROOT)`, and `AuthService.authenticate` normalizes the submitted email before `findByEmail`, so an account created as `Admin@Example.com` signs in as `admin@example.com`. **Reason:** prevents one person holding two accounts that differ only in letter case, and keeps a single canonical form for the `UNIQUE` index. `Locale.ROOT` avoids the Turkish-İ locale trap. **Evidence:** `AT02UserAdminTest` asserts a created account is stored lower-cased and that a duplicate differing only in case returns 409.
+
+**2. Deactivating your own account is blocked (403), and so is removing the last active admin (403).**
+`PATCH /api/users/{id}` refuses to set `status = INACTIVE` when the caller is that same account, and refuses any change (demote-to-USER or deactivate) that would leave **zero** active admins. Both are `403` with distinct messages (`You cannot deactivate your own account`, `The system must keep at least one active admin`). **Reason:** without the first, an admin locks themselves out mid-session; without the second, demoting/deactivating the only remaining admin leaves the system with no one able to manage users, and users are deactivated rather than deleted (FR-AUTH-02) so there is no recovery path. The PRD is silent on both, so they were raised rather than guessed. **Evidence:** `AT02UserAdminTest` (`self-deactivate → 403`, `last-admin demote → 403`).
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
 This one is open. The PRD does not specify it and the rules say to ask rather than guess:

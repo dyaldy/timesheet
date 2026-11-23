@@ -4,13 +4,16 @@ import HomePage from './HomePage'
 import AccessDeniedPage from './features/auth/AccessDeniedPage'
 import LoginPage from './features/auth/LoginPage'
 import RequireAuth from './features/auth/RequireAuth'
+import RequireRole from './features/auth/RequireRole'
+import UserListPage from './features/users/UserListPage'
 
 /**
  * The app's route table.
  *
  * `/login` is public; everything else lives inside the shell and is behind
  * `RequireAuth`, so an anonymous visitor is redirected before any protected
- * screen mounts. Unknown paths fall back to the home route.
+ * screen mounts. `/users` additionally sits behind `RequireRole`, so it is
+ * hidden from a User. Unknown paths fall back to the home route.
  */
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -22,6 +25,14 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <HomePage /> },
+      {
+        path: 'users',
+        element: (
+          <RequireRole role="ADMIN">
+            <UserListPage />
+          </RequireRole>
+        ),
+      },
       { path: 'denied', element: <AccessDeniedPage /> },
     ],
   },

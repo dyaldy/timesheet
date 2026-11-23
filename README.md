@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** Phases **P0** (skeleton & gates), **P1** (schema & seed) and **P2** (authentication) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. P2: `POST /api/auth/login`, `POST /api/auth/logout` (204) and `GET /api/me` on a server-side session — a User signs in, an unauthenticated visitor is sent to the login page, a wrong password / unknown email / inactive account all get the same 401, and a deactivated account loses access on its next request (FR-AUTH-01/02, AT-01). Everything from P3 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
+> **Status:** Phases **P0** (skeleton & gates), **P1** (schema & seed), **P2** (authentication) and **P3** (user management) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. P2: `POST /api/auth/login`, `POST /api/auth/logout` (204) and `GET /api/me` on a server-side session — a User signs in, an unauthenticated visitor is sent to the login page, a wrong password / unknown email / inactive account all get the same 401, and a deactivated account loses access on its next request (FR-AUTH-01/02, AT-01). P3: admin-only `GET /api/users`, `POST /api/users` (201) and `PATCH /api/users/{id}` (name/role/status only, 409 on a duplicate email) plus the admin users screen (list, create, change role, activate/deactivate) — a User gets 403 from the API and never sees the screen (FR-USER-01/02, AT-02). Everything from P4 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -42,7 +42,7 @@ timesheet/
 
 Backend package structure: `com.example.timesheet.api` (presentation) / `.service` (logic, permissions, transactions) / `.persistence` (entities, repositories).
 
-Frontend structure: `src/api` (the API client and shared wire types) / `src/features/<feature>` (auth so far) / `src/components` (the app shell) / `src/router.tsx` (the route table).
+Frontend structure: `src/api` (the API client and shared wire types) / `src/features/<feature>` (auth, users so far) / `src/components` (the app shell) / `src/router.tsx` (the route table).
 
 ## Configuration
 
@@ -167,11 +167,12 @@ passed; running the same command in your own terminal is unaffected.
 
 ## Acceptance test results
 
-Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01 is already covered by the automated backend suite:
+Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01 and AT-02 are already covered by the automated backend suite:
 
 | Test | PRD | Command | Result |
 | --- | --- | --- | --- |
-| AT-01 — authentication | FR-AUTH-01/02, §6 AT-01 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT01AuthTest` (9 tests) + `TimesheetApplicationTests`: `Tests run: 10, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
+| AT-01 — authentication | FR-AUTH-01/02, §6 AT-01 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT01AuthTest` (9 tests): `Tests run: 9, Failures: 0, Errors: 0, Skipped: 0` |
+| AT-02 — user management | FR-USER-01/02, §6 AT-02 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT02UserAdminTest` (12 tests): `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 22, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
 
 `AT01AuthTest` drives the real filter chain over HTTP — session and CSRF included, no test-only bypass — and asserts:
 
@@ -183,4 +184,15 @@ Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-
 - `POST /api/auth/logout` → 204 and the server-side session is genuinely invalidated;
 - an account deactivated while signed in → 401 on its very next request (FR-AUTH-02).
 
-*(AT-02..AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*
+`AT02UserAdminTest` drives the same real filter chain and asserts (FR-USER-01/02):
+
+- an admin lists every account, and no response ever carries a `password_hash`;
+- `POST /api/users` → 201, and the new account's email is stored lower-cased;
+- creating a second account with the same email differing only in letter case → 409;
+- `PATCH /api/users/{id}` changes name / role / status and **ignores** `email` and `password` even when the body supplies them;
+- patching an unknown id → 404;
+- deactivating an account keeps its row (accounts are deactivated, never deleted);
+- a non-admin (role `USER`) calling any `/api/users` route → 403; an anonymous caller → 401; a structurally invalid body or an unknown role value → 400;
+- an admin deactivating their own account → 403, and a change that would remove the last active admin → 403 (the two P3 safety guards in `docs/decisions.md`).
+
+*(AT-03..AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*

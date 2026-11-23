@@ -1,5 +1,7 @@
 package com.example.timesheet.persistence.entity;
 
+import java.time.Instant;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -7,15 +9,16 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
  * A row of {@code users} (PRD section 4).
  *
- * <p>Only the columns the authentication flow needs are mapped. {@code created_at}
- * and {@code updated_at} are left to the database defaults until a phase writes
- * users (P3); Hibernate runs with {@code ddl-auto: validate}, which does not mind
- * unmapped columns.
+ * <p>{@code created_at} and {@code updated_at} are maintained by the JPA
+ * lifecycle callbacks below, as the {@code V1__init.sql} header describes — P3 is
+ * the phase that first writes users, so they are mapped from here on.
  */
 @Entity
 @Table(name = "users")
@@ -42,8 +45,35 @@ public class UserEntity {
 	@Column(name = "active", nullable = false)
 	private boolean active;
 
+	@Column(name = "created_at", nullable = false, updatable = false)
+	private Instant createdAt;
+
+	@Column(name = "updated_at", nullable = false)
+	private Instant updatedAt;
+
 	protected UserEntity() {
 		// for JPA
+	}
+
+	/** A new account. It starts active; the caller supplies an already-hashed password. */
+	public UserEntity(String name, String email, String passwordHash, Role role) {
+		this.name = name;
+		this.email = email;
+		this.passwordHash = passwordHash;
+		this.role = role;
+		this.active = true;
+	}
+
+	@PrePersist
+	void onCreate() {
+		Instant now = Instant.now();
+		this.createdAt = now;
+		this.updatedAt = now;
+	}
+
+	@PreUpdate
+	void onUpdate() {
+		this.updatedAt = Instant.now();
 	}
 
 	public Long getId() {
@@ -68,6 +98,14 @@ public class UserEntity {
 
 	public boolean isActive() {
 		return this.active;
+	}
+
+	public void setName(String name) {
+		this.name = name;
+	}
+
+	public void setRole(Role role) {
+		this.role = role;
 	}
 
 	public void setActive(boolean active) {

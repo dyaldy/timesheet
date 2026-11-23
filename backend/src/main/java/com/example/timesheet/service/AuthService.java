@@ -1,5 +1,7 @@
 package com.example.timesheet.service;
 
+import java.util.Locale;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +44,11 @@ public class AuthService {
 	 */
 	@Transactional(readOnly = true)
 	public AuthenticatedUser authenticate(String email, String rawPassword) {
-		UserEntity user = this.userRepository.findByEmail(email).orElseThrow(InvalidCredentialsException::new);
+		// The same normalisation the create flow applies (P3): emails are stored
+		// trimmed and lower-cased, so a login must look the address up the same way
+		// or an account created as "User@Example.com" could never sign in.
+		UserEntity user = this.userRepository.findByEmail(normalizeEmail(email))
+			.orElseThrow(InvalidCredentialsException::new);
 		if (!this.passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
 			throw new InvalidCredentialsException();
 		}
@@ -52,6 +58,10 @@ public class AuthService {
 			throw new InvalidCredentialsException();
 		}
 		return AuthenticatedUser.of(user);
+	}
+
+	private static String normalizeEmail(String email) {
+		return email.trim().toLowerCase(Locale.ROOT);
 	}
 
 }

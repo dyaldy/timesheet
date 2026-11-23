@@ -68,6 +68,9 @@ public class SecurityConfig {
 				.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/logout").permitAll()
 				.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 				.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+				// User management is admin-only at the route level too (FR-USER-01/02);
+				// UserService re-checks the role on every operation as well.
+				.requestMatchers("/api/users", "/api/users/**").hasRole("ADMIN")
 				.anyRequest().authenticated())
 			.exceptionHandling(handling -> handling
 				// Default for a session app is a redirect to a login page; an API

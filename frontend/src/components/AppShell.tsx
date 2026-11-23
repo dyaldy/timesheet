@@ -24,6 +24,9 @@ export default function AppShell() {
           <NavLink to="/" end>
             Home
           </NavLink>
+          {/* User management is admin-only, so the link is hidden from a User.
+              `RequireRole` on the route enforces the same rule in the UI. */}
+          {user?.role === 'ADMIN' && <NavLink to="/users">Users</NavLink>}
         </nav>
         <div className="app-user">
           {user !== null && (
