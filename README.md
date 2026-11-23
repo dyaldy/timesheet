@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** scaffolding not yet created. Rows marked *(pending)* are confirmed at Phase P0/P1 as the code lands. Nothing below is claimed to run until it does.
+> **Status:** Phase P0 (skeleton) is in place — backend and frontend scaffolded, `/actuator/health` is `UP` and the OpenAPI endpoints render. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -50,7 +50,20 @@ All configuration comes from environment variables. Copy the example file and fi
 cp backend/.env.example backend/.env      # .env is git-ignored; never commit real credentials
 ```
 
-*(pending — the exact variable names are defined in Phase P1 once the datasource is wired.)*
+The backend reads the variables listed in `backend/.env.example`; each has a local
+default in `application.yml`, so the app starts without them:
+
+| Variable | Purpose |
+| --- | --- |
+| `SPRING_DATASOURCE_URL` | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/timesheet` |
+| `SPRING_DATASOURCE_USERNAME` / `SPRING_DATASOURCE_PASSWORD` | Database credentials |
+| `SERVER_PORT` | Backend port (default `8080`) |
+| `APP_CORS_ALLOWED_ORIGINS` | Comma-separated origins allowed to call the API with credentials (default `http://localhost:5173`) |
+
+The frontend reads `VITE_API_BASE_URL` from `frontend/.env` (see `frontend/.env.example`).
+Browser calls are cross-origin in development, so the backend has to allow the Vite
+origin via `APP_CORS_ALLOWED_ORIGINS`; without it the page reports the missing config
+rather than calling the API.
 
 ## Setup
 
@@ -84,10 +97,16 @@ cd backend
 .\mvnw.cmd test                     # integration tests use Testcontainers; Docker must be running
 
 cd frontend
-npm test
+npm run lint                        # oxlint
+npm run build                       # tsc -b (strict) + vite build
 ```
 
-Test names carry PRD IDs, e.g. `AT03_rejects_zero_duration`.
+Test names carry PRD IDs, e.g. `AT03_rejects_zero_duration`. The frontend has no test
+runner yet; one is added with the first component tests in Phase P8.
+
+Integration tests need Docker running. In a restricted sandbox, Testcontainers' write of
+`~/.testcontainers.properties` can make the command exit non-zero even though all tests
+passed; running the same command in your own terminal is unaffected.
 
 ## Acceptance test results
 

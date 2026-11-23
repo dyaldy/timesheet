@@ -1,0 +1,33 @@
+# Local development database for the Timesheet backend.
+#
+#   docker compose up -d      # start
+#   docker compose down       # stop (data is kept in the named volume)
+#   docker compose down -v    # stop and delete the data
+#
+# Integration tests do NOT need this: they start their own PostgreSQL through
+# Testcontainers. This file is only for running the app locally.
+#
+# The version is pinned so a fresh clone gets the same server the tests do.
+# postgres:18 changed the image layout: PGDATA is /var/lib/postgresql/18/docker
+# and the declared volume is /var/lib/postgresql (not .../data).
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    container_name: timesheet-postgres
+    environment:
+      POSTGRES_DB: timesheet
+      POSTGRES_USER: timesheet
+      # Local-development value only. Override with POSTGRES_PASSWORD if needed.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-timesheet}
+    ports:
+      - "5432:5432"
+    volumes:
+      - timesheet-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U timesheet -d timesheet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  timesheet-pgdata:
