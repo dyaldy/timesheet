@@ -7,12 +7,12 @@
 # Integration tests do NOT need this: they start their own PostgreSQL through
 # Testcontainers. This file is only for running the app locally.
 #
-# The version is pinned so a fresh clone gets the same server the tests do.
-# postgres:18 changed the image layout: PGDATA is /var/lib/postgresql/18/docker
-# and the declared volume is /var/lib/postgresql (not .../data).
+# Pinned to the same major (17) that the integration tests pin in
+# TestcontainersConfiguration, so a fresh clone gets the same server the tests
+# use. For PostgreSQL 17 the data directory is /var/lib/postgresql/data.
 services:
   postgres:
-    image: postgres:18.7-alpine
+    image: postgres:17
     container_name: timesheet-postgres
     environment:
       POSTGRES_DB: timesheet
@@ -22,7 +22,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - timesheet-pgdata:/var/lib/postgresql
+      - timesheet-pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U timesheet -d timesheet"]
       interval: 5s

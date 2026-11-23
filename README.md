@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** Phase P0 (skeleton) is in place — backend and frontend scaffolded, `/actuator/health` is `UP` and the OpenAPI endpoints render. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
+> **Status:** Phase P0 (skeleton & gates) is in place and verified — backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, and CORS is configured. The backend half of P1 (Flyway `V1` schema + `V2` seed) has also landed and applied cleanly against PostgreSQL 17. The frontend API client and everything from P2 onward are still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -13,8 +13,8 @@ Technical decisions live in [docs/decisions.md](docs/decisions.md).
 | Backend framework | Spring Boot **4.1.2** | `cd backend` → `.\mvnw.cmd help:evaluate -Dexpression=project.parent.version -q -DforceStdout` |
 | JDK | Temurin **25** (LTS) — local install is 25.0.5 | `java -version` |
 | Build tool | Maven via **wrapper** (`mvnw.cmd`); `mvn` is not on PATH | `cd backend` → `.\mvnw.cmd -v` |
-| Database | PostgreSQL | *(pending — Phase P1)* |
-| Persistence / migrations | Spring Data JPA + Flyway `spring-boot-starter-flyway` (`ddl-auto: validate`) | `cd backend` → `.\mvnw.cmd dependency:tree -Dincludes=org.flywaydb` |
+| Database | PostgreSQL **17** — local dev (Docker) and integration tests pin the same major | `docker compose up -d`; compare [docker-compose.yml](docker-compose.yml) with `TestcontainersConfiguration.java` |
+| Persistence / migrations | Spring Data JPA + Flyway `spring-boot-starter-flyway` (`ddl-auto: validate`); migrations `V1__init.sql` (schema) and `V2__seed.sql` applied | `cd backend` → `.\mvnw.cmd dependency:tree -Dincludes=org.flywaydb` |
 | API documentation | springdoc-openapi `springdoc-openapi-starter-webmvc-ui` **3.2.0** | `cd backend` → `.\mvnw.cmd dependency:tree -Dincludes=org.springdoc` |
 | Integration tests | Testcontainers **2.x** (`testcontainers-postgresql`) — requires Docker | `docker -v` (local install is 29.9.2; Testcontainers 1.x is incompatible with Docker 29) |
 | Frontend | React + TypeScript (strict) on Vite | `node -v`, `npm view vite version` |
@@ -67,7 +67,26 @@ rather than calling the API.
 
 ## Setup
 
-*(pending — Phase P0/P1. Will cover: starting PostgreSQL, running Flyway migrations, loading seed data.)*
+Prerequisites: JDK 25, Docker, Node 26+ (see the stack table above).
+
+```
+# 1. Start PostgreSQL 17 (local dev)
+docker compose up -d
+
+# 2. Start the backend on :8080 — Flyway applies V1 (schema) and V2 (seed) on startup
+cd backend
+.\mvnw.cmd spring-boot:run
+
+# 3. Frontend dev server (separate shell)
+cd frontend
+npm install
+npm run dev
+```
+
+Flyway runs automatically at startup — migrations are never applied by hand.
+In Boot 4 this needs `spring-boot-starter-flyway`; adding only `flyway-core`
+would silently stop migrating. `ddl-auto: validate` keeps Flyway the only
+schema authority.
 
 ## Session mechanism
 
@@ -75,7 +94,19 @@ Authentication uses a **server-side session** (`HttpSession`), so logging out or
 
 ## Seed accounts
 
-*(pending — Phase P1. Fictional accounts only. Credentials will be listed here for local use.)*
+Fictional data only, defined in `V2__seed.sql`. All three accounts share the
+local-development password `Password123!`; the `password_hash` values in the
+seed are real BCrypt hashes (strength 10, `$2a$`) for that password.
+
+| Email | Role | Status |
+| --- | --- | --- |
+| `admin@example.com` | ADMIN | active |
+| `budi@example.com` | USER | active |
+| `siti@example.com` | USER | **inactive** — for the FR-AUTH-01 rejection path |
+
+Seeded projects: `APOLLO` and `INTERNAL` (active), `LEGACY` (inactive, so the
+"timesheets may only reference active projects" rule can be tested). No
+timesheets are seeded — AT-05 expects the report to start at 0.
 
 ## Run
 
