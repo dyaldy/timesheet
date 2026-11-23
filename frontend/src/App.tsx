@@ -1,63 +1,55 @@
 import { useEffect, useState } from 'react'
+import { ApiError, api, apiBaseUrl } from './api/client'
 import './App.css'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+const HEALTH_PATH = '/actuator/health'
 
 type HealthState =
   | { status: 'loading' }
   | { status: 'up'; detail: string }
   | { status: 'error'; message: string }
 
-const MISSING_CONFIG =
-  'VITE_API_BASE_URL is not set — copy frontend/.env.example to frontend/.env'
+function describeError(error: unknown): string {
+  if (error instanceof ApiError) {
+    // status 0 means no request was made — the client explains why.
+    return error.status === 0 ? error.message : `HTTP ${error.status} — ${error.message}`
+  }
+  return `Unreachable — ${error instanceof Error ? error.message : 'unknown error'}`
+}
 
 function App() {
-  const [health, setHealth] = useState<HealthState>(() =>
-    API_BASE_URL === undefined
-      ? { status: 'error', message: MISSING_CONFIG }
-      : { status: 'loading' },
-  )
+  const [health, setHealth] = useState<HealthState>({ status: 'loading' })
 
   useEffect(() => {
-    if (API_BASE_URL === undefined) {
-      return
-    }
+    let cancelled = false
 
-    const controller = new AbortController()
-
-    async function checkHealth(baseUrl: string) {
+    async function checkHealth() {
       try {
-        const response = await fetch(`${baseUrl}/actuator/health`, {
-          signal: controller.signal,
-        })
-        if (!response.ok) {
-          setHealth({ status: 'error', message: `HTTP ${response.status}` })
-          return
+        const body: unknown = await api.get(HEALTH_PATH)
+        if (!cancelled) {
+          setHealth({ status: 'up', detail: JSON.stringify(body) })
         }
-        const body: unknown = await response.json()
-        setHealth({ status: 'up', detail: JSON.stringify(body) })
       } catch (error) {
-        if (controller.signal.aborted) {
+        if (cancelled) {
           return
         }
-        setHealth({
-          status: 'error',
-          message: error instanceof Error ? error.message : 'unknown error',
-        })
+        setHealth({ status: 'error', message: describeError(error) })
       }
     }
 
-    void checkHealth(API_BASE_URL)
-    return () => controller.abort()
+    void checkHealth()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   return (
     <main>
       <h1>Timesheet</h1>
-      <p>Backend health ({API_BASE_URL}/actuator/health)</p>
+      <p>Backend health ({apiBaseUrl === undefined ? HEALTH_PATH : `${apiBaseUrl}${HEALTH_PATH}`})</p>
       {health.status === 'loading' && <p>Checking…</p>}
       {health.status === 'up' && <p>UP — {health.detail}</p>}
-      {health.status === 'error' && <p>Unreachable — {health.message}</p>}
+      {health.status === 'error' && <p>{health.message}</p>}
     </main>
   )
 }

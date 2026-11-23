@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** Phase P0 (skeleton & gates) is in place and verified — backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, and CORS is configured. The backend half of P1 (Flyway `V1` schema + `V2` seed) has also landed and applied cleanly against PostgreSQL 17. The frontend API client and everything from P2 onward are still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
+> **Status:** Phases **P0** (skeleton & gates) and **P1** (schema & seed) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. Everything from P2 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -64,6 +64,11 @@ The frontend reads `VITE_API_BASE_URL` from `frontend/.env` (see `frontend/.env.
 Browser calls are cross-origin in development, so the backend has to allow the Vite
 origin via `APP_CORS_ALLOWED_ORIGINS`; without it the page reports the missing config
 rather than calling the API.
+
+Every call to the backend goes through `frontend/src/api/client.ts`. It is the single
+place that reads the base URL and that always sends `credentials: 'include'`, so the
+session cookie travels with the request; a failed response is turned into an `ApiError`
+carrying its HTTP status for the caller to branch on.
 
 ## Setup
 
