@@ -69,6 +69,8 @@
   failure path (400/401/403/404 as applicable).
 - Name tests after PRD IDs, e.g. AT03_rejects_zero_duration.
 - Never weaken or delete a failing test to make it pass. Tell me what failed.
+- Never claim something was tested unless you actually ran it. Show the command
+  and its output.
 
 ## How to work with me
 - Make small changes, one feature at a time. Don't refactor unrelated files.
