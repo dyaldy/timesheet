@@ -102,7 +102,8 @@ npm run build                       # tsc -b (strict) + vite build
 ```
 
 Test names carry PRD IDs, e.g. `AT03_rejects_zero_duration`. The frontend has no test
-runner yet; one is added with the first component tests in Phase P8.
+runner yet: the plan pins `vitest` for the first frontend test, and nothing in P0 or P1
+needs one.
 
 Integration tests need Docker running. In a restricted sandbox, Testcontainers' write of
 `~/.testcontainers.properties` can make the command exit non-zero even though all tests

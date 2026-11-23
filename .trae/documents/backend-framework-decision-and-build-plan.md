@@ -146,7 +146,7 @@ This list is **not** hand-assembled. I asked `start.spring.io` to generate the p
 | Artifact | Version | Why | How you verify |
 | --- | --- | --- | --- |
 | Temurin JDK | **25.0.5** | Your LTS; Boot 4.1 supports 17–26/27 | `java -version` — already run: `Temurin-25.0.5+8` |
-| Maven | wrapper-managed (3.9.x) | `mvn` is not on your PATH | `.\mvnw.cmd -v`; the pinned version is the `distributionUrl` in `backend/.mvn/wrapper/maven-wrapper.properties` |
+| Maven | wrapper-managed (**3.10.1**; `wrapperVersion` 3.3.4, `distributionType=only-script`) | `mvn` is not on your PATH | `.\mvnw.cmd -v`; the pinned version is the `distributionUrl` in `backend/.mvn/wrapper/maven-wrapper.properties` |
 | `spring-boot-starter-parent` | **4.1.2** | Current **release**; 4.1.3 is only a snapshot | `.\mvnw.cmd help:evaluate -Dexpression=project.parent.version -q -DforceStdout`, or look at the version list on `start.spring.io` (shows `4.1.2` and `4.0.9` as releases) |
 | `spring-boot-starter-webmvc` | managed | Web layer. **Note the rename** from `-web` | `.\mvnw.cmd dependency:tree -Dincludes=org.springframework.boot:spring-boot-starter-webmvc` |
 | `spring-boot-starter-security` | managed | Session + authz + `BCryptPasswordEncoder` | `.\mvnw.cmd dependency:tree -Dincludes=org.springframework.security` |
@@ -175,7 +175,7 @@ This list is **not** hand-assembled. I asked `start.spring.io` to generate the p
 | `react` / `react-dom` | 19.3.1 | `npm view react version` (already run) |
 | `typescript` | 7.0.2 | `npm view typescript version` (already run). Note this is the **native TS 7** compiler line — if `@typescript-eslint` or your editor lags, pinning TS 6.x is a legitimate, low-cost fallback. |
 | `@vitejs/plugin-react` | 6.3.0 | `npm view @vitejs/plugin-react version` (already run) |
-| `vitest` | 5.1.1 | `npm view vitest version` (already run) |
+| `vitest` | 5.1.1 | `npm view vitest version` (already run). **Status at P0 (2026-11-23): not installed, deliberately.** Neither the P0 row (§5) nor P1 requires a frontend test runner, and the PRD's tests (AT-01..AT-05, AT-10) are API/end-to-end. Install it in the phase that adds the first frontend test, re-running `npm view vitest version` then — TS 7.0.2 compatibility is unverified until it actually runs. |
 
 Re-check at scaffold time with `npm view <pkg> version`; pin exact versions in `package.json` (no `^`) so the README's version table stays true.
 
@@ -261,7 +261,8 @@ frontend/
 
 1. `java -version` and `.\mvnw.cmd -v` both show **25** → A1/A3.
 2. `.\mvnw.cmd help:evaluate -Dexpression=project.parent.version -q -DforceStdout` → **4.1.2**.
-3. `.\mvnw.cmd dependency:tree` → six `spring-boot-starter-*-test` artifacts, **no** `spring-boot-starter-test`; `spring-boot-starter-webmvc` present; `flyway-database-postgresql` present; Jackson resolved under `tools.jackson.*`; Testcontainers under `testcontainers-*`.
+3. `.\mvnw.cmd dependency:tree` → six `spring-boot-starter-*-test` artifacts (`actuator`, `data-jpa`, `flyway`, `security`, `validation`, `webmvc`); `spring-boot-starter-webmvc` present; `flyway-database-postgresql` present; Jackson resolved under `tools.jackson.*`; Testcontainers under `testcontainers-*`.
+   **Corrected at P0 (verified, 2026-11-23):** `spring-boot-starter-test` *does* appear in the tree. `spring-boot-starter-actuator-test` pulls it in transitively, together with `spring-boot-starter-micrometer-metrics-test`; the other five `*-test` starters pull only their own narrower artifacts. The pom is unmodified `start.spring.io` output — only this expectation was wrong, so "no `spring-boot-starter-test`" must not be used as a pass/fail criterion.
 4. `.\mvnw.cmd spring-boot:run` → `/actuator/health` is `UP`, then open `/v3/api-docs` and `/swagger-ui/index.html` → **the §4 OpenAPI gate**. If this fails, switch to the static-`openapi.yaml` fallback before writing P2 code.
 5. `.\mvnw.cmd test` → green, and test classes are named `AT01…AT05` (rules: tests named after PRD IDs).
 6. `npm run dev` in `frontend/` → the app loads and reports a healthy backend.

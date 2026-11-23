@@ -43,6 +43,25 @@
 | Build order | Interleaved per feature (API + UI in the same phase) | Each phase ends in something demonstrable. |
 | CDC (PRD §8) | Not started | Optional in the PRD; the rules say do not start it until asked. |
 
+### 2026-11-23 — PRD §4 vs §5: `active` in the schema, `status` in the API
+
+**Conflict.** PRD §4 lists the `users` and `projects` column as **`active`** (boolean). PRD §5 and FR-USER-02 describe `PATCH /api/users/{id}` as changing **"status"**, and §5's payload examples name the values `ACTIVE` / `INACTIVE`.
+
+**Decision (user, 2026-11-23).** Keep the schema exactly as PRD §4 specifies: `active BOOLEAN NOT NULL DEFAULT true` on `users` and `projects`. Expose it in the API as `status` = `ACTIVE` / `INACTIVE`. The boolean ↔ string mapping lives in the **DTO layer**, not in the database.
+
+**Reason.** §4 is the data-model section and is the narrower, more explicit statement about column names; §5 describes the HTTP surface, where `status` reads better and matches the documented enum values. Putting the mapping in the DTO keeps the schema matching the PRD table verbatim and keeps the wire format matching §5 verbatim. Consequence: no `CHECK (status IN (...))` constraint exists — the column is a boolean, so the value space is enforced by the type.
+
+### 2026-11-23 — P0 corrections to the build plan and README
+
+Four claims in `.trae/documents/backend-framework-decision-and-build-plan.md` and `README.md` were factually wrong when checked during P0. All four were corrected in place; the plan is still the plan of record.
+
+| Item | Was | Now | Evidence |
+| --- | --- | --- | --- |
+| Maven version | "wrapper-managed 3.9.x" | **3.10.1** (`wrapperVersion` 3.3.4, `distributionType=only-script`) | `backend/.mvn/wrapper/maven-wrapper.properties` |
+| `spring-boot-starter-test` | §9 item 3 asserted it is absent and implied using that as a pass/fail criterion | It **is** in the tree: `spring-boot-starter-actuator-test` pulls it in transitively, plus `spring-boot-starter-micrometer-metrics-test`; the other five `*-test` starters do not. The pom is unmodified `start.spring.io` output — only the expectation was wrong. | `mvn dependency:tree` → `target/dependency-tree.txt` |
+| `vitest` | Listed as if P0/P1 required it | **Not installed, deliberately.** No P0 or P1 task needs a frontend test runner; the PRD's tests (AT-01..AT-05, AT-10) are API/end-to-end. Install it in the phase that adds the first frontend test, re-checking TS compatibility then. | `backend`/`frontend` package manifests |
+| Testcontainers DB image | `postgres:latest` | **Pinned to `postgres:17`**, matching the local dev database. `latest` currently resolves to PostgreSQL 19, which Flyway has not been verified against. | `TestcontainersConfiguration.java`; tests ran on 17.12 |
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
 These two are open. The PRD does not specify them and the rules say to ask rather than guess:
