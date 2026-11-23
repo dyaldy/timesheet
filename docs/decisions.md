@@ -4,6 +4,54 @@
 
 (date, decision, reason, alternatives considered)
 
+### 2026-11-23 — Backend framework: Spring Boot 4.1.2 on Temurin 25, Maven wrapper
+
+**Decision.** Build the backend with **Spring Boot 4.1.2**, targeting **Temurin JDK 25 (LTS)**, built with the **Maven wrapper** (`mvnw.cmd`). Backend lives in `backend/`, frontend in `frontend/`.
+
+**Reason.** The deciding requirement is the one the project rules state verbatim: *"Auth uses a server-side session."* Combined with FR-AUTH-02 and the rule that a deactivated user loses access on their next request, the backend must be able to **invalidate a session server-side**. Spring Security 7.1 + the servlet `HttpSession` provides exactly that. Secondary reasons:
+
+1. The authorization matrix (owner vs admin read, owner-only write, admin-only user management) lives in one `SecurityFilterChain` plus explicit Service-layer checks, so it is inspectable in a code review — this matters for AT-02 and AT-04.
+2. Lowest risk for a developer new to both frameworks: the largest body of examples and error explanations.
+3. The 4.1.x line is the current OSS-supported line (Boot 4.0.x reaches end of support 2026-12-31).
+
+**Note on reasoning we rejected.** Password hashing is **not** a reason to prefer Spring. Quarkus also ships framework-provided bcrypt (`io.quarkus.elytron.security.common.BcryptUtil.bcryptHash`, and `@Password(PasswordType.MCF)` via `quarkus-security-jpa`). Both satisfy PRD §4 ("use the framework's authentication library for password hashing").
+
+**Alternatives considered.**
+- **Quarkus (3.33 LTS / 3.40).** Rejected on the session requirement only. Quarkus documents that it *"does not support clustered HTTP sessions"*; form auth stores identity in an **encrypted cookie**, which cannot be revoked before it expires (only by rotating the encryption key), so FR-AUTH-02 would need an extra per-request database check. A genuine `HttpSession` is available only by adding `quarkus-undertow`, which negates Quarkus's startup/memory advantage. Quarkus is otherwise **stronger** on two of the compared dimensions: OpenAPI (`quarkus-smallrye-openapi` works with zero configuration) and testing DX (Dev Services auto-starts PostgreSQL; continuous testing in dev mode).
+- **Spring Boot 4.0.x.** Rejected: end of OSS support 2026-12-31, and 4.1.x costs nothing extra to adopt now.
+- **Spring Boot 3.5.x.** Rejected: out of date relative to the 4.x line, and 4.1.x is the supported line today.
+
+**Known friction accepted with this choice (Boot 4 specifics).**
+- Starters were renamed: `spring-boot-starter-web` → `spring-boot-starter-webmvc`.
+- Test support was split into per-technology starters (`spring-boot-starter-webmvc-test`, `-security-test`, `-data-jpa-test`, …). The catch-all `spring-boot-starter-test` is no longer generated.
+- Flyway auto-configuration now requires `spring-boot-starter-flyway`; adding only `flyway-core` silently stops migrations from running.
+- Boot 4 defaults to **Jackson 3** (`tools.jackson.*`, immutable `JsonMapper`), while swagger-core is still Jackson 2 based. Most published tutorials still describe Boot 3 layout.
+
+**OpenAPI approach and fallback.** Primary: `org.springdoc:springdoc-openapi-starter-webmvc-ui` **3.2.0** (pinned explicitly — it is not in the Boot BOM; 3.2.0 is built against Boot 4.1.2). Because of the Jackson 3 / swagger-core Jackson 2 mismatch, Phase P0 includes a gate: confirm `/v3/api-docs` and `/swagger-ui/index.html` render the contract before any authentication code is written. If the gate fails, the fallback is a hand-written `backend/src/main/resources/static/openapi.yaml` referenced via `springdoc.swagger-ui.url`. PRD §5 only requires the contract be documented in OpenAPI, so both routes satisfy it. The stack does not change either way.
+
+**Versions and how each was verified.** Recorded in README.md, with a verification command per version.
+
+### 2026-11-23 — Other decisions taken with the above
+
+| Decision | Choice | Reason |
+| --- | --- | --- |
+| Session store | In-memory `HttpSession` | Single lab instance. JDBC/Redis session stores only if the app is ever clustered. Mechanism to be documented in README per the rules. |
+| Schema authority | Flyway only; JPA `ddl-auto: validate` | Rule: "Schema changes only through Flyway migrations." |
+| Integration tests | Real PostgreSQL via **Testcontainers 2.x** (`testcontainers-postgresql`) | H2 would not exercise the Flyway migrations or the `duration_minutes > 0` CHECK constraint that AT-03 depends on. Testcontainers **2.x** is also mandatory here: 1.x defaults to Docker API 1.32 and this machine runs Docker 29.9.2. |
+| Repository layout | `backend/` and `frontend/` at the repo root | Keeps the two build systems from sharing a root. |
+| Base package / groupId | `com.example.timesheet` / `com.example` | Neutral placeholder; no domain collision. |
+| Build order | Interleaved per feature (API + UI in the same phase) | Each phase ends in something demonstrable. |
+| CDC (PRD §8) | Not started | Optional in the PRD; the rules say do not start it until asked. |
+
+### Pending decisions (PRD is silent — raised, not guessed)
+
+These two are open. The PRD does not specify them and the rules say to ask rather than guess:
+
+1. **403 vs 404** when a non-owner requests another user's timesheet by id. Leaning **404** (do not disclose that the row exists). Needed by P6 / AT-04.
+2. **Status code for a login attempt by an inactive account.** Leaning **401**, with the same generic message used for an unknown email, so an inactive account is indistinguishable from a bad password. Needed by P2 / AT-01.
+
 ## Known limitations
 
 (add as discovered)
+
+- At the time of the framework decision (2026-11-23) there is no application code, no `pom.xml`, no migration and no frontend — only this documentation. The first runnable artifact arrives in Phase P0.
