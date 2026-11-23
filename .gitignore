@@ -1,0 +1,17 @@
+# secrets and local config
+.env
+
+# backend
+target/
+build/
+.gradle/
+*.class
+
+# frontend
+node_modules/
+dist/
+
+# IDE and OS
+.idea/
+.vscode/
+.DS_Store
