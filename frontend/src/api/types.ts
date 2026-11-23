@@ -51,3 +51,13 @@ export interface UserPatchRequest {
   role?: Role
   status?: UserStatus
 }
+
+/**
+ * One project as `GET /api/projects` exposes it (PRD section 4). Only the
+ * active projects are returned, so there is no `active` field.
+ */
+export interface ProjectResponse {
+  id: number
+  code: string
+  name: string
+}
