@@ -8,8 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.timesheet.api.dto.response.ReportResponse;
 import com.example.timesheet.persistence.entity.Role;
+import com.example.timesheet.persistence.report.ReportSource;
 import com.example.timesheet.persistence.repository.ReportGroup;
-import com.example.timesheet.persistence.repository.TimesheetRepository;
 
 /**
  * The timesheet report (FR-REPORT-01/02).
@@ -32,11 +32,15 @@ import com.example.timesheet.persistence.repository.TimesheetRepository;
  * timesheet list, and the empty case is a normal 200 with totals of 0 and an
  * empty list, not an error.
  *
- * <p>There is no 503 here. The PRD maps 503 to "report source unavailable or not
- * ready", which only describes the optional CDC source (§8, deferred); with
- * PostgreSQL as the only source this endpoint reads exactly what every other
- * endpoint reads, so no reachable condition produces it ({@code docs/decisions.md},
- * 2026-11-24).
+ * <p><b>Where the rows come from is not decided here.</b> The class delegates to
+ * whatever {@link ReportSource} the configuration selected — PostgreSQL by
+ * default, or the CDC projection in MongoDB when {@code REPORT_SOURCE=mongo}
+ * (PRD section 8). What stays here is the part that must never move: the scope,
+ * the 403 and the 400 are the same for both stores, so switching the source
+ * cannot change who sees what or how a bad request is answered. The one response
+ * this class does not produce is 503, and it can only come from the MongoDB
+ * source, which raises it when MongoDB is unreadable or its initial load has not
+ * finished; {@code api/error/GlobalExceptionHandler} maps it.
  */
 @Service
 public class ReportService {
@@ -44,12 +48,12 @@ public class ReportService {
 	/** A User may not use the admin-only user filter on their own report (FR-REPORT-02). */
 	public static final String USER_FILTER_MESSAGE = "Only an admin may filter the report by another user";
 
-	private final TimesheetRepository timesheetRepository;
+	private final ReportSource reportSource;
 
 	private final CurrentUserProvider currentUserProvider;
 
-	public ReportService(TimesheetRepository timesheetRepository, CurrentUserProvider currentUserProvider) {
-		this.timesheetRepository = timesheetRepository;
+	public ReportService(ReportSource reportSource, CurrentUserProvider currentUserProvider) {
+		this.reportSource = reportSource;
 		this.currentUserProvider = currentUserProvider;
 	}
 
@@ -65,6 +69,9 @@ public class ReportService {
 	 * @throws InvalidRequestException (400) for a reversed date range
 	 * @throws ForbiddenException (403) when a User asks to be filtered by another
 	 * user
+	 * @throws com.example.timesheet.persistence.report.ReportSourceUnavailableException
+	 * (503) when the selected source is the MongoDB projection and it cannot be
+	 * read, or its initial load has not finished
 	 */
 	@Transactional(readOnly = true)
 	public ReportResponse summarize(LocalDate dateFrom, LocalDate dateTo, Long projectId, Long userId) {
@@ -72,7 +79,7 @@ public class ReportService {
 		requireOrderedRange(dateFrom, dateTo);
 
 		Long scopedUserId = resolveUserScope(caller, userId);
-		List<ReportGroup> groups = this.timesheetRepository.summarize(scopedUserId, dateFrom, dateTo, projectId);
+		List<ReportGroup> groups = this.reportSource.summarize(scopedUserId, dateFrom, dateTo, projectId);
 		return ReportResponse.of(groups);
 	}
 

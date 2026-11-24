@@ -1,0 +1,13 @@
+# CDC worker dependencies (PRD section 8).
+#
+# Verified on this machine with Python 3.15.2:
+#   python -m venv .venv
+#   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+#   .\.venv\Scripts\python.exe -c "import psycopg, pymongo; print(psycopg.__version__, pymongo.version)"
+#
+# psycopg 3 (not psycopg 2): the PRD's suggestion list is permissive ("may use")
+# and psycopg 2 has no wheel for Python 3.15. The worker does not use psycopg's
+# replication-protocol support (which psycopg 3 does not ship); it decodes the
+# same wal2json changes through SQL functions - see cdc_worker/source.py.
+psycopg[binary]==3.3.9
+pymongo==4.20.1

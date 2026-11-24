@@ -9,6 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.example.timesheet.persistence.report.ReportSourceUnavailableException;
 import com.example.timesheet.service.DuplicateEmailException;
 import com.example.timesheet.service.ForbiddenException;
 import com.example.timesheet.service.InvalidCredentialsException;
@@ -24,9 +25,11 @@ import com.example.timesheet.service.UserNotFoundException;
  *
  * <p>Errors raised before a controller is reached — 401 with no session, 403
  * from the filter chain — are answered in {@code config/SecurityConfig} instead.
- * There is no 503 handler: the PRD maps 503 to "report source unavailable or not
- * ready", which describes the optional CDC source (PRD section 8, deferred), not
- * the PostgreSQL path every endpoint uses ({@code docs/decisions.md}, 2026-11-24).
+ * The one 503 is the report's: it comes from the {@code mongo} report source,
+ * which raises it when MongoDB cannot be read or when it can but the CDC initial
+ * load has not finished, so the mirror is still incomplete (PRD section 5,
+ * FR-CDC-01; {@code docs/decisions.md}, 2026-11-24). The default PostgreSQL
+ * source never produces it.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -119,6 +122,19 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ForbiddenException.class)
 	ResponseEntity<ApiErrorResponse> handleForbidden(ForbiddenException exception) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiErrorResponse(exception.getMessage()));
+	}
+
+	/**
+	 * The report's chosen data source cannot answer: MongoDB is unreachable, or it
+	 * is reachable but the CDC initial load has not finished so the projection is
+	 * still incomplete (PRD section 5, FR-CDC-01/FR-CDC-04). 503 — "report data
+	 * source unavailable or not ready" — rather than a 500, because nothing is
+	 * broken: the same request is expected to succeed once the worker has caught
+	 * up. The message is the source's own and carries no connection string.
+	 */
+	@ExceptionHandler(ReportSourceUnavailableException.class)
+	ResponseEntity<ApiErrorResponse> handleReportSourceUnavailable(ReportSourceUnavailableException exception) {
+		return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiErrorResponse(exception.getMessage()));
 	}
 
 }

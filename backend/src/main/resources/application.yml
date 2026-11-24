@@ -15,6 +15,19 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  mongodb:
+    # The MongoDB side of the CDC projection (PRD section 8, phase P9). The
+    # variable names are the CDC worker's own (cdc/.env.example), so one set of
+    # values drives both. Nothing connects unless app.report.source=mongo: the
+    # client is built lazily and the default PostgreSQL report never uses it.
+    #
+    # Note the property prefix: Spring Boot 4 moved these from
+    # `spring.data.mongodb.*`, which is now deprecated at level `error` and
+    # silently ignored at runtime. A stale prefix does not fail the build; it
+    # makes the client fall back to mongodb://localhost:27017/ and quietly
+    # ignore MONGO_URI, so keep the two in step with .env.example.
+    uri: ${MONGO_URI:mongodb://localhost:27017}
+    database: ${CDC_MONGO_DATABASE:timesheet}
 
 server:
   port: ${SERVER_PORT:8080}
@@ -40,3 +53,13 @@ app:
     # Origins allowed to call the API with credentials (the session cookie).
     # Comma-separated. A wildcard is not allowed together with credentials.
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  report:
+    # Which store GET /api/reports/timesheets reads (PRD section 8): `postgres`,
+    # the table every other endpoint uses, or `mongo`, the CDC projection that
+    # cdc_worker keeps in step with it. Both answer with the same response schema
+    # and the same access rules; only the aggregation moves.
+    source: ${REPORT_SOURCE:postgres}
+    # Read only by the `mongo` source. Same variables as the CDC worker.
+    projection-collection: ${CDC_PROJECTION_COLLECTION:timesheet_projection}
+    checkpoint-collection: ${CDC_CHECKPOINT_COLLECTION:cdc_checkpoint}
+

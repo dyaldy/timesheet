@@ -41,7 +41,7 @@
 | Repository layout | `backend/` and `frontend/` at the repo root | Keeps the two build systems from sharing a root. |
 | Base package / groupId | `com.example.timesheet` / `com.example` | Neutral placeholder; no domain collision. |
 | Build order | Interleaved per feature (API + UI in the same phase) | Each phase ends in something demonstrable. |
-| CDC (PRD §8) | Not started | Optional in the PRD; the rules say do not start it until asked. |
+| CDC (PRD §8) | Implemented in P9 (2026-11-24), when asked | Optional in the PRD; the rules say do not start it until asked, so it waited for "start p9". See the P9 entry below. |
 
 ### 2026-11-23 — PRD §4 vs §5: `active` in the schema, `status` in the API
 
@@ -118,6 +118,8 @@ PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-se
 
 **Consequences.** `ReportService.summarize` returns `ReportResponse` for every valid request; there is no readiness check and no `503` branch in `GlobalExceptionHandler` (its javadoc now says the status is reserved for the CDC phase). If CDC is later started, the 503 path is added in that phase together with the readiness probe that can actually produce it.
 
+**Superseded (2026-11-24, P9).** CDC was started ("start p9"), so the reserved status now has a source that can produce it: with `REPORT_SOURCE=mongo`, the report returns 503 when MongoDB cannot be read or when the CDC initial load has not finished. The PostgreSQL source still never returns 503 and its empty result is still a 200 with totals of 0. See "P9 (CDC)" below.
+
 **Evidence.** `com.example.timesheet.AT05ReportTest` (8 tests) covers the endpoint over the real filter chain — PRD walkthrough totals, inclusive bounds, reversed range → 400, empty → `total 0` + `[]` (200, not 404/503), a User sees only their own rows, a User filtering by another user → 403, an Admin may filter by user, and no session → 401.
 
 ### 2026-11-24 — P8 acceptance run: how AT-10 was executed
@@ -151,22 +153,90 @@ setup walkthrough", and the same scenarios were also walked over HTTP (401 → 4
 login 200 → report totals → logout 204 → 401). The OpenAPI contract at `/v3/api-docs`
 lists all nine paths of PRD §5, the report endpoint included.
 
+### 2026-11-24 — P9 (CDC): how the optional phase was built
+
+**Decision (user, 2026-11-24, on "start p9").** PRD §8 was implemented, using: an
+**env-var switch** for the report source; **wal2json** as the logical-decoding output
+plugin; **psycopg 3** as the PostgreSQL driver; and **scripted runs with recorded output**
+as the acceptance evidence.
+
+**The report source is a property, not a code fork.** `ReportSource` is a port with two
+implementations — `PostgresReportSource` (default) and `MongoReportSource` — chosen by
+`app.report.source` (`REPORT_SOURCE=postgres|mongo`) through `@ConditionalOnProperty`.
+`ReportService`, the DTOs and the access rules are untouched by the switch: the scope
+(`scopedUserId`) is still decided in the service layer and merely handed to the source,
+so a User sees only their own rows and still gets 403 for a foreign `userId`
+(FR-REPORT-02) whichever store answers. Reason: PRD §9 asks for the source to be
+switchable, and keeping the permission decision out of the source means there is only one
+place to review it.
+
+**The 503 readiness probe reads the worker's own progress.** With `REPORT_SOURCE=mongo`,
+`GET /api/reports/timesheets` returns 503 when (a) MongoDB cannot be read, or (b) the
+`cdc_checkpoint` document's `snapshot_done` is absent or false — the initial load has not
+finished, so the mirror is incomplete and its totals would be too low. The flag already
+exists for FR-CDC-04, so no new readiness signal was added. An empty mirror *after* a
+finished load is a 200 with totals of 0 (FR-REPORT-01), not a 503.
+
+**Why wal2json and SQL functions, not the replication protocol.** The changes are read in
+wal2json format, but through SQL functions (`pg_logical_slot_peek_changes`,
+`pg_replication_slot_advance`) rather than the streaming replication protocol, because
+psycopg 3 ships no replication-protocol client and psycopg 2 has no wheel for Python 3.15.
+`cdc/cdc_worker/source.py` decodes the same wal2json payload (`_decode`), so the choice of
+transport does not change what the mirror contains.
+
+**Ordering is what makes a replay safe (FR-CDC-03).** The worker creates the slot **before**
+the snapshot (so nothing committed during the load is missed — AT-06), and each batch goes
+**peek → apply to MongoDB → advance the slot → save the checkpoint**. A crash anywhere
+replays from the last advanced position. The mirror is keyed on the source id (`_id` =
+`timesheets.id`) with `replace_one(..., upsert=True)` / `delete_one`, so replaying is
+idempotent: no duplicate row and no change to the final result (AT-07, AT-08).
+
+**Only ids are mirrored; names stay in PostgreSQL.** The projection copies the timesheet's
+own columns (`user_id`, `project_id`, `work_date`, `activity`, `duration_minutes`, `notes`)
+and no user/project names, which PRD §8 explicitly allows ("nama user dan project dapat
+dibaca dari PostgreSQL"). `MongoReportSource` resolves the names through the same
+repositories the JPQL joins use, so a rename shows up in a MongoDB report at once.
+
+**Friction found while wiring Mongo into Boot 4.**
+- The MongoDB properties moved: `spring.mongodb.uri`, **not** `spring.data.mongodb.uri`.
+  The old prefix is deprecated at level `error` and **silently ignored at runtime** — the
+  client falls back to `mongodb://localhost:27017/` and ignores `MONGO_URI`, with no build
+  failure. `AT09MongoReportUnavailableTest` had exactly this bug in its `properties`
+  override and only worked after the name was corrected (noted in that class).
+- A single `Criteria` key cannot carry two expressions: chaining `and("work_date").gte(..)`
+  then a second `and("work_date").lte(..)` throws *"you can't add a second 'work_date'
+  expression"*. The two date bounds are chained onto one expression instead
+  (`MongoReportSource.criteria`).
+
+**Test-harness note.** The scenario scripts delete every `timesheets` row at the start,
+**after** dropping the replication slot, so a scenario starts from the documented empty
+seed. Without that, a previous run's rows were copied by the snapshot and AT-06's first
+assertion failed (`expected 2, actual 4`). No assertion was weakened to fix it.
+
+**Evidence.** Four scripted runs, all `ALL STEPS PASSED`, in the README
+("CDC projection", AT-06..AT-09 step/expected/actual tables); the endpoint half is
+`AT09MongoReportTest` (6 tests) and `AT09MongoReportUnavailableTest` (1 test);
+`.\mvnw.cmd test` → `Tests run: 66, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`.
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
 None. The two open points — 403 vs 404 for another user's timesheet by id, and the report's 503 mapping — are decided above (2026-11-24).
 
 ## Known limitations
 
-- **CDC (PRD §8) is not implemented.** This is the optional phase (P9); the rules say
-  not to start it until asked. The report therefore reads PostgreSQL directly, and the
-  `503` response the PRD maps to an unavailable report source is unreachable today.
+- **CDC (PRD §8) is implemented and opt-in.** `cdc/` mirrors committed timesheets into
+  MongoDB and the report can be switched to it with `REPORT_SOURCE=mongo`; the default is
+  still PostgreSQL, and every other endpoint reads PostgreSQL regardless. It is a lab
+  setup, not a production pipeline: one worker, one slot, no schema-change (DDL) handling,
+  and no monitoring beyond `--status`. With the MongoDB source, the report returns 503
+  while MongoDB is unreachable or the initial load has not finished.
 - **The session store is in-memory** (`HttpSession`). It fits the single-instance lab
   described by the rules; running the backend as more than one instance would need a
   shared session store (JDBC/Redis) so that logout and deactivation stay immediate
   across instances (FR-AUTH-02).
 - **The frontend has no automated tests.** `vitest` is deferred to the first frontend
-  test; the PRD's acceptance tests (AT-01..AT-05, AT-10) are API/end-to-end and are
-  covered by the backend suite plus the HTTP walkthrough in the README.
+  test; the PRD's acceptance tests (AT-01..AT-10) are API/end-to-end and are covered by the
+  backend suite, the scripted CDC runs, plus the HTTP walkthrough in the README.
 - **Login has no rate limiting or lockout.** Neither the PRD nor the rules ask for it;
   the generic failure message (FR-AUTH-01) prevents account enumeration but not
   brute force.

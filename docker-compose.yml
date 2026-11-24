@@ -1,19 +1,28 @@
-# Local development database for the Timesheet backend.
+# Local development databases for the Timesheet backend.
 #
 #   docker compose up -d      # start
-#   docker compose down       # stop (data is kept in the named volume)
+#   docker compose down       # stop (data is kept in the named volumes)
 #   docker compose down -v    # stop and delete the data
 #
-# Integration tests do NOT need this: they start their own PostgreSQL through
-# Testcontainers. This file is only for running the app locally.
+# Integration tests do NOT need this: they start their own PostgreSQL (and, for
+# the CDC report source, MongoDB) through Testcontainers. This file is only for
+# running the app locally and for the CDC worker (PRD section 8).
 #
-# Pinned to the same major (17) that the integration tests pin in
-# TestcontainersConfiguration, so a fresh clone gets the same server the tests
-# use. For PostgreSQL 17 the data directory is /var/lib/postgresql/data.
+# PostgreSQL is built from docker/postgres/Dockerfile (postgres:17 plus the
+# wal2json output plugin) instead of pulled directly, because the official image
+# does not ship wal2json. It is pinned to the same major (17) the integration
+# tests pin in TestcontainersConfiguration, so a fresh clone gets the same server
+# the tests use.
 services:
   postgres:
-    image: postgres:17
+    build: ./docker/postgres
+    image: timesheet-postgres-logical:17
     container_name: timesheet-postgres
+    # wal_level=logical and spare replication slots/senders are what the CDC
+    # worker needs: wal2json reads the write-ahead log through a logical
+    # replication slot. output_plugin_libraries is set explicitly so the plugin
+    # is allowed without depending on the package's own config snippet.
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_replication_slots=4", "-c", "max_wal_senders=4", "-c", "output_plugin_libraries=wal2json"]
     environment:
       POSTGRES_DB: timesheet
       POSTGRES_USER: timesheet
@@ -29,5 +38,26 @@ services:
       timeout: 5s
       retries: 10
 
+  # The CDC projection target (PRD section 8). The worker mirrors timesheets
+  # into the `timesheet_projection` collection here and the report endpoint can
+  # read totals back from it (REPORT_SOURCE=mongo).
+  #
+  # No authentication: this is a single-machine lab, the port is not published
+  # beyond localhost, and the PRD treats MongoDB as a facility of the optional
+  # CDC phase. Real credentials would come from MONGO_URI (see cdc/.env.example).
+  mongo:
+    image: mongo:7
+    container_name: timesheet-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - timesheet-mongodata:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"db.adminCommand('ping').ok\" | grep 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   timesheet-pgdata:
+  timesheet-mongodata:
