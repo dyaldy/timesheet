@@ -1,10 +1,11 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import AppShell from './components/AppShell'
-import HomePage from './HomePage'
 import AccessDeniedPage from './features/auth/AccessDeniedPage'
 import LoginPage from './features/auth/LoginPage'
 import RequireAuth from './features/auth/RequireAuth'
 import RequireRole from './features/auth/RequireRole'
+import DashboardPage from './features/home/DashboardPage'
+import LandingPage from './features/landing/LandingPage'
 import ReportPage from './features/reports/ReportPage'
 import TimesheetDetailPage from './features/timesheets/TimesheetDetailPage'
 import TimesheetListPage from './features/timesheets/TimesheetListPage'
@@ -13,12 +14,15 @@ import UserListPage from './features/users/UserListPage'
 /**
  * The app's route table.
  *
- * `/login` is public; everything else lives inside the shell and is behind
- * `RequireAuth`, so an anonymous visitor is redirected before any protected
- * screen mounts. `/users` additionally sits behind `RequireRole`, so it is
- * hidden from a User. Unknown paths fall back to the home route.
+ * `/` (the landing page) and `/login` are public. Every other route lives inside
+ * the shell and is behind `RequireAuth`, so an anonymous visitor is redirected
+ * before any protected screen mounts. `/users` additionally sits behind
+ * `RequireRole`, so it is hidden from a User. Unknown paths fall back to `/`,
+ * which either shows the landing page or, for a signed-in visitor, sends them on
+ * to their dashboard.
  */
 export const router = createBrowserRouter([
+  { path: '/', element: <LandingPage /> },
   { path: '/login', element: <LoginPage /> },
   {
     element: (
@@ -27,7 +31,7 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
     children: [
-      { index: true, element: <HomePage /> },
+      { path: 'dashboard', element: <DashboardPage /> },
       { path: 'timesheets', element: <TimesheetListPage /> },
       // One entry's detail / edit / delete screen (FR-TIME-02/03/04).
       { path: 'timesheets/:id', element: <TimesheetDetailPage /> },

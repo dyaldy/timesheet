@@ -20,7 +20,7 @@ export default function LoginPage() {
 
   // Reaching /login while already signed in is a bounce, not a second login.
   if (status === 'authenticated') {
-    return <Navigate to="/" replace />
+    return <Navigate to="/dashboard" replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -29,7 +29,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate('/', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not reach the server')
     } finally {

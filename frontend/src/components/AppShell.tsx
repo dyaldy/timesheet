@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useSession } from '../features/auth/session'
 
 /** The frame every signed-in page renders inside: header, user, logout, content. */
@@ -19,11 +19,11 @@ export default function AppShell() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <span className="app-brand">Timesheet</span>
+        <Link className="app-brand" to="/dashboard">
+          Timesheet
+        </Link>
         <nav className="app-nav">
-          <NavLink to="/" end>
-            Home
-          </NavLink>
+          <NavLink to="/dashboard">Dashboard</NavLink>
           {/* Timesheets are the signed-in user's own entries, so this link is
               shown to every role. */}
           <NavLink to="/timesheets">Timesheets</NavLink>
