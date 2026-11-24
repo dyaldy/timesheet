@@ -14,6 +14,7 @@ import com.example.timesheet.service.ForbiddenException;
 import com.example.timesheet.service.InvalidCredentialsException;
 import com.example.timesheet.service.InvalidRequestException;
 import com.example.timesheet.service.NotAuthenticatedException;
+import com.example.timesheet.service.TimesheetNotFoundException;
 import com.example.timesheet.service.UserNotFoundException;
 
 /**
@@ -94,6 +95,17 @@ public class GlobalExceptionHandler {
 	/** Patching an account that does not exist. 404. */
 	@ExceptionHandler(UserNotFoundException.class)
 	ResponseEntity<ApiErrorResponse> handleUserNotFound(UserNotFoundException exception) {
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(exception.getMessage()));
+	}
+
+	/**
+	 * An entry id that does not exist, or one that is not visible to the caller
+	 * (FR-TIME-02/03/04). 404, not 403, so a User cannot probe ids for entries
+	 * that exist and belong to someone else — the reasoning is in
+	 * {@code docs/decisions.md} (2026-11-24).
+	 */
+	@ExceptionHandler(TimesheetNotFoundException.class)
+	ResponseEntity<ApiErrorResponse> handleTimesheetNotFound(TimesheetNotFoundException exception) {
 		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiErrorResponse(exception.getMessage()));
 	}
 

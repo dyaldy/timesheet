@@ -10,8 +10,13 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 /**
- * Body of {@code POST /api/timesheets} (FR-TIME-01): work date, project,
- * activity, minutes and optional notes.
+ * Body of {@code POST /api/timesheets} (FR-TIME-01) and of
+ * {@code PUT /api/timesheets/{id}} (FR-TIME-03): work date, project, activity,
+ * minutes and optional notes.
+ *
+ * <p>One record for both, because a PUT here is a full replacement with exactly
+ * the same fields as a create — keeping them together means the duration and
+ * project rules cannot drift between the two endpoints.
  *
  * <p>No owner field exists on this record on purpose — the owner is the session
  * user (project rules), so a {@code userId} in the body is simply not bound.
@@ -24,7 +29,7 @@ import jakarta.validation.constraints.Size;
  * {@code @Positive} rejects 0 and negatives, and {@code @NotNull} rejects an
  * absent one; {@code TimesheetService} checks the same thing again.
  */
-public record TimesheetCreateRequest(
+public record TimesheetRequest(
 		@NotNull(message = "Work date is required") LocalDate workDate,
 		@NotNull(message = "Project is required") Long projectId,
 		@NotBlank(message = "Activity is required")

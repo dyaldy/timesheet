@@ -63,10 +63,15 @@ export interface ProjectResponse {
 }
 
 /**
- * One timesheet entry as `GET /api/timesheets` exposes it (FR-TIME-02). The
- * project is flattened to its code and name so the list needs no second call.
- * `durationMinutes` is a whole number of minutes; `notes` is `null` when the
- * entry has none.
+ * One timesheet entry as `GET /api/timesheets` and `GET /api/timesheets/{id}`
+ * expose it (FR-TIME-02). The project is flattened to its code and name so the
+ * list needs no second call. `durationMinutes` is a whole number of minutes;
+ * `notes` is `null` when the entry has none.
+ *
+ * `editable` is false only when the caller may read the entry but not change it
+ * — an Admin looking at another user's entry (FR-TIME-03/04). The server decides
+ * this, so the ownership rule is not duplicated on the client; the UI merely
+ * hides the edit and delete controls when it is false.
  */
 export interface TimesheetResponse {
   id: number
@@ -77,13 +82,16 @@ export interface TimesheetResponse {
   activity: string
   durationMinutes: number
   notes: string | null
+  editable: boolean
 }
 
 /**
- * Body of `POST /api/timesheets` (FR-TIME-01). The owner is taken from the
- * session by the backend, so — by design — there is no user id here.
+ * Body of both `POST /api/timesheets` (FR-TIME-01) and `PUT
+ * /api/timesheets/{id}` (FR-TIME-03) — a PUT is a full replacement, so the same
+ * fields. The owner is taken from the session by the backend, so — by design —
+ * there is no user id here.
  */
-export interface TimesheetCreateRequest {
+export interface TimesheetRequest {
   workDate: string
   projectId: number
   activity: string

@@ -1,14 +1,10 @@
 import { api } from '../../api/client'
-import type {
-  PageResponse,
-  TimesheetCreateRequest,
-  TimesheetResponse,
-} from '../../api/types'
+import type { PageResponse, TimesheetRequest, TimesheetResponse } from '../../api/types'
 
 /**
- * The timesheet calls (FR-TIME-01/02). Both go through the shared API client,
- * which sends the session cookie and the CSRF header and turns a failure into
- * an `ApiError` (400 / 401 / 403).
+ * The timesheet calls (FR-TIME-01/02/03/04). All go through the shared API
+ * client, which sends the session cookie and the CSRF header and turns a failure
+ * into an `ApiError` (400 / 401 / 403 / 404).
  */
 const TIMESHEETS_PATH = '/api/timesheets'
 
@@ -47,6 +43,29 @@ export function listTimesheets(query: TimesheetQuery): Promise<PageResponse<Time
 }
 
 /** Records the caller's own activity (FR-TIME-01); the owner comes from the session. */
-export function createTimesheet(request: TimesheetCreateRequest): Promise<TimesheetResponse> {
+export function createTimesheet(request: TimesheetRequest): Promise<TimesheetResponse> {
   return api.post<TimesheetResponse>(TIMESHEETS_PATH, request)
+}
+
+/**
+ * Reads one entry by id (FR-TIME-02). The backend answers 404 when the entry is
+ * not the caller's and they are not an Admin — it does not reveal that someone
+ * else's row exists.
+ */
+export function getTimesheet(id: number): Promise<TimesheetResponse> {
+  return api.get<TimesheetResponse>(`${TIMESHEETS_PATH}/${id}`)
+}
+
+/**
+ * Replaces an owned entry (FR-TIME-03). Only the owner may update; an Admin
+ * reading someone else's entry gets 403 from the backend, which the shared
+ * client surfaces as an `ApiError`.
+ */
+export function updateTimesheet(id: number, request: TimesheetRequest): Promise<TimesheetResponse> {
+  return api.put<TimesheetResponse>(`${TIMESHEETS_PATH}/${id}`, request)
+}
+
+/** Deletes an owned entry (FR-TIME-04); the backend answers 204 with no body. */
+export function deleteTimesheet(id: number): Promise<void> {
+  return api.delete(`${TIMESHEETS_PATH}/${id}`)
 }

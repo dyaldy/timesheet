@@ -348,3 +348,69 @@
   color: #c0392b;
   font-size: 13px;
 }
+
+.timesheet-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.timesheet-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.timesheet-detail .timesheets-header a {
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.timesheet-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  max-width: 640px;
+
+  dt {
+    color: var(--text-h);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.timesheet-readonly-note {
+  margin: 0;
+  max-width: 640px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.timesheet-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  button {
+    font: inherit;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--social-bg);
+    color: var(--text-h);
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+}
+
+.row-link {
+  color: var(--accent);
+}
+

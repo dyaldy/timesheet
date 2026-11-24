@@ -84,6 +84,23 @@ public class TimesheetEntity {
 		this.notes = notes;
 	}
 
+	/**
+	 * Replaces the fields a user may change on their own entry (FR-TIME-03).
+	 *
+	 * <p>{@code id} and {@code user} are untouched, so an update can never move
+	 * an entry to another owner or change which row it is. The caller has
+	 * already checked that the entry belongs to the session user and has
+	 * validated the duration and the project, exactly as for a new entry.
+	 */
+	public void update(ProjectEntity project, LocalDate workDate, String activity, int durationMinutes,
+			String notes) {
+		this.project = project;
+		this.workDate = workDate;
+		this.activity = activity;
+		this.durationMinutes = durationMinutes;
+		this.notes = notes;
+	}
+
 	@PrePersist
 	void onCreate() {
 		Instant now = Instant.now();

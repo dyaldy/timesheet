@@ -5,6 +5,7 @@ import AccessDeniedPage from './features/auth/AccessDeniedPage'
 import LoginPage from './features/auth/LoginPage'
 import RequireAuth from './features/auth/RequireAuth'
 import RequireRole from './features/auth/RequireRole'
+import TimesheetDetailPage from './features/timesheets/TimesheetDetailPage'
 import TimesheetListPage from './features/timesheets/TimesheetListPage'
 import UserListPage from './features/users/UserListPage'
 
@@ -27,6 +28,8 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'timesheets', element: <TimesheetListPage /> },
+      // One entry's detail / edit / delete screen (FR-TIME-02/03/04).
+      { path: 'timesheets/:id', element: <TimesheetDetailPage /> },
       {
         path: 'users',
         element: (

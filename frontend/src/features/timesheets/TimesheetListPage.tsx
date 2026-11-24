@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import type { PageResponse, TimesheetResponse } from '../../api/types'
 import ProjectSelect from '../projects/ProjectSelect'
@@ -64,10 +65,11 @@ export default function TimesheetListPage() {
 
       {showForm && (
         <TimesheetForm
-          onCreated={() => {
+          onSaved={() => {
             setShowForm(false)
             void reload()
           }}
+          onCancel={() => setShowForm(false)}
         />
       )}
 
@@ -115,6 +117,7 @@ export default function TimesheetListPage() {
               <th>Activity</th>
               <th>Minutes</th>
               <th>Notes</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -127,6 +130,13 @@ export default function TimesheetListPage() {
                 <td>{entry.activity}</td>
                 <td>{entry.durationMinutes}</td>
                 <td>{entry.notes ?? '—'}</td>
+                <td>
+                  {/* Every row here is the caller's own, so the entry is always
+                      theirs to open; the detail page still asks the server. */}
+                  <Link className="row-link" to={`/timesheets/${entry.id}`}>
+                    View
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

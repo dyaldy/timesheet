@@ -104,9 +104,9 @@ PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-se
 - **404 for the Admin write as well.** Rejected: an Admin can already read the row, so 404 would be false information, and it would hide the genuine "admin may not edit others' entries" rule.
 - **404 everywhere for a non-owner, including non-ADMIN writes by role.** Rejected for the same reason as the previous option, and because it erases the distinction between "you cannot see this" and "you can see it but may not change it".
 
-**Consequences for P6.** `TimesheetService` resolves the row, then picks the status from `(rowVisibleToCaller, operationAllowed)`. The frontend needs no special case: a 404 renders "not found", a 403 renders "not allowed".
+**Consequences for P6.** `TimesheetService` resolves the row, then picks the status from `(rowVisibleToCaller, operationAllowed)`: one `requireModifiable` helper returns the entry when the caller owns it, 403 when the caller is an Admin and the row is someone else's, and 404 otherwise (`isVisibleTo`). The frontend adds no case of its own — the detail response carries an `editable` flag so the UI hides the edit/delete controls, while a 404 still renders "not found" and a 403 renders "not allowed".
 
-**Evidence.** To be added with P6/AT-04 (`AT04AuthorizationTest`). Not yet implemented — nothing above is claimed to run until it does.
+**Evidence.** `com.example.timesheet.AT04AuthorizationTest` (5 tests) walks the whole table over the real filter chain: a User reads their own entry (200, `editable=true`); a User is refused another user's entry as 404 on `GET`, `PUT` **and** `DELETE`; an Admin reads another user's entry (200, `editable=false`) but gets 403 with `TimesheetService.MODIFY_MESSAGE` on `PUT`/`DELETE`; an unknown id is 404 for both roles; and the detail API needs a session (401). `.\mvnw.cmd test` → `Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` — see README, "Acceptance test results".
 
 ### Pending decisions (PRD is silent — raised, not guessed)
 

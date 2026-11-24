@@ -3,8 +3,11 @@ package com.example.timesheet;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,12 +35,15 @@ import com.jayway.jsonpath.JsonPath;
 import jakarta.servlet.http.Cookie;
 
 /**
- * AT-03 (PRD section 6), the create and read half: {@code POST /api/timesheets}
- * and {@code GET /api/timesheets}. Covers FR-TIME-01 (record an activity, with
- * the owner taken from the session) and FR-TIME-02 (the list with pagination
- * plus period and project filters, scoped to the caller).
+ * AT-03 (PRD section 6), the whole CRUD half: {@code POST /api/timesheets},
+ * {@code GET /api/timesheets}, {@code GET /api/timesheets/{id}} and the update
+ * and delete of an entry. Covers FR-TIME-01 (record an activity, with the owner
+ * taken from the session), FR-TIME-02 (the list with pagination plus period and
+ * project filters, scoped to the caller), FR-TIME-03 (update) and FR-TIME-04
+ * (delete).
  *
- * <p>The update and delete half of AT-03 lands with P6 in this same class.
+ * <p>Which role may reach which row is AT-04's subject and lives in
+ * {@code AT04AuthorizationTest}; these tests all act as the entry's owner.
  *
  * <p>Requests go through the real filter chain over HTTP, session and CSRF
  * included, the way the SPA drives it — no test-only bypass. Each test signs in
@@ -340,6 +346,141 @@ class AT03TimesheetDurationTest {
 			.andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void AT03_reads_an_owned_entry_by_id_and_marks_it_editable() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = createAndReturnId(session, csrf, "2031-01-20", activeProjectId(APOLLO), "Mine to read", "30");
+
+		this.mockMvc.perform(get("/api/timesheets/" + id).session(session))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.id").value(id))
+			.andExpect(jsonPath("$.projectCode").value(APOLLO))
+			.andExpect(jsonPath("$.activity").value("Mine to read"))
+			.andExpect(jsonPath("$.durationMinutes").value(30))
+			.andExpect(jsonPath("$.editable").value(true));
+	}
+
+	@Test
+	void AT03_updates_an_owned_entry_to_90_minutes_changing_date_project_activity_and_notes() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = createAndReturnId(session, csrf, "2031-01-21", activeProjectId(APOLLO), "Before", "30");
+
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-22", activeProjectId(INTERNAL), "After", "90", "\"revised\""), csrf)
+				.session(session))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.id").value(id))
+			.andExpect(jsonPath("$.workDate").value("2031-01-22"))
+			.andExpect(jsonPath("$.projectCode").value(INTERNAL))
+			.andExpect(jsonPath("$.activity").value("After"))
+			.andExpect(jsonPath("$.durationMinutes").value(90))
+			.andExpect(jsonPath("$.notes").value("revised"))
+			.andExpect(jsonPath("$.editable").value(true));
+
+		// FR-TIME-03: the row is replaced in place, and the owner is untouched.
+		TimesheetEntity stored = this.timesheetRepository.findById(id).orElseThrow();
+		assertEquals(90, stored.getDurationMinutes());
+		assertEquals("After", stored.getActivity());
+		assertEquals(idOf(USER), stored.getUser().getId());
+	}
+
+	@Test
+	void AT03_rejects_a_missing_duration_on_update_with_400() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-26");
+
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-26", activeProjectId(APOLLO), "No duration", null, null), csrf)
+				.session(session))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void AT03_rejects_zero_duration_on_update_with_400() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-27");
+
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-27", activeProjectId(APOLLO), "Zero", "0", null), csrf)
+				.session(session))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void AT03_rejects_a_negative_duration_on_update_with_400() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-28");
+
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-28", activeProjectId(APOLLO), "Negative", "-5", null), csrf)
+				.session(session))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void AT03_rejects_a_fractional_duration_on_update_with_400() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-29");
+
+		// 90.5 must not be rounded to 90 and accepted on update either.
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-29", activeProjectId(APOLLO), "Fraction", "90.5", null), csrf)
+				.session(session))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").isString());
+	}
+
+	@Test
+	void AT03_rejects_an_inactive_project_on_update_with_400() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-30");
+
+		this.mockMvc
+			.perform(putJson("/api/timesheets/" + id,
+					body("2031-01-30", inactiveProjectId(), "On a retired project", "30", null), csrf)
+				.session(session))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.message").value(TimesheetService.PROJECT_MESSAGE));
+	}
+
+	@Test
+	void AT03_deletes_an_owned_entry_with_204_and_the_row_is_gone() throws Exception {
+		String csrf = csrfToken();
+		MockHttpSession session = loginSession(USER, PASSWORD, csrf);
+		long id = ownedEntry(session, csrf, "2031-01-31");
+
+		this.mockMvc.perform(deleteJson("/api/timesheets/" + id, csrf).session(session))
+			.andExpect(status().isNoContent());
+
+		// FR-TIME-04: the row is gone, so it no longer appears in the list either.
+		assertTrue(this.timesheetRepository.findById(id).isEmpty());
+		this.mockMvc
+			.perform(get("/api/timesheets").param("dateFrom", "2031-01-31").param("dateTo", "2031-01-31")
+				.session(session))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.items", hasSize(0)));
+	}
+
+	/** A fresh entry owned by the signed-in user, on its own work date. */
+	private long ownedEntry(MockHttpSession session, String csrf, String date) throws Exception {
+		return createAndReturnId(session, csrf, date, activeProjectId(APOLLO), "Entry " + date, "30");
+	}
+
 	/** Records an entry through the API and asserts it was created. */
 	private void create(MockHttpSession session, String csrf, String date, long projectId, String activity,
 			String minutes) throws Exception {
@@ -347,6 +488,17 @@ class AT03TimesheetDurationTest {
 			.perform(postJson("/api/timesheets", body(date, projectId, activity, minutes, null), csrf)
 				.session(session))
 			.andExpect(status().isCreated());
+	}
+
+	/** Records an entry and returns its id, for the update and delete tests. */
+	private long createAndReturnId(MockHttpSession session, String csrf, String date, long projectId, String activity,
+			String minutes) throws Exception {
+		MvcResult created = this.mockMvc
+			.perform(postJson("/api/timesheets", body(date, projectId, activity, minutes, null), csrf)
+				.session(session))
+			.andExpect(status().isCreated())
+			.andReturn();
+		return createdId(created);
 	}
 
 	/**
@@ -416,6 +568,18 @@ class AT03TimesheetDurationTest {
 			.content(json)
 			.cookie(new Cookie(CSRF_COOKIE, csrfToken))
 			.header(CSRF_HEADER, csrfToken);
+	}
+
+	private MockHttpServletRequestBuilder putJson(String path, String json, String csrfToken) {
+		return put(path).contentType(MediaType.APPLICATION_JSON)
+			.content(json)
+			.cookie(new Cookie(CSRF_COOKIE, csrfToken))
+			.header(CSRF_HEADER, csrfToken);
+	}
+
+	/** A delete with the CSRF token, the way the SPA sends it; 204 carries no body. */
+	private MockHttpServletRequestBuilder deleteJson(String path, String csrfToken) {
+		return delete(path).cookie(new Cookie(CSRF_COOKIE, csrfToken)).header(CSRF_HEADER, csrfToken);
 	}
 
 }

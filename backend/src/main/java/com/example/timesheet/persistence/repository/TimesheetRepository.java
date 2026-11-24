@@ -1,6 +1,7 @@
 package com.example.timesheet.persistence.repository;
 
 import java.time.LocalDate;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -49,5 +50,21 @@ public interface TimesheetRepository extends JpaRepository<TimesheetEntity, Long
 			""")
 	Page<TimesheetEntity> findAllForUser(@Param("userId") Long userId, @Param("dateFrom") LocalDate dateFrom,
 			@Param("dateTo") LocalDate dateTo, @Param("projectId") Long projectId, Pageable pageable);
+
+	/**
+	 * One entry by id with its project fetched, for the detail and update
+	 * responses (FR-TIME-02/03).
+	 *
+	 * <p>The fetch matters for the same reason as above: the response shows the
+	 * project's code and name, Hibernate runs with {@code open-in-view: false},
+	 * and the controller maps the entity after the service transaction has
+	 * closed — so a lazy project would throw there rather than load.
+	 *
+	 * <p>This query answers "does this row exist"; whether the caller may see or
+	 * change it is a service decision, not a query.
+	 */
+	@EntityGraph(attributePaths = "project")
+	@Query("select t from TimesheetEntity t where t.id = :id")
+	Optional<TimesheetEntity> findByIdWithProject(@Param("id") Long id);
 
 }
