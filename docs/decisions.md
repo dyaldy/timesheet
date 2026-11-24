@@ -120,12 +120,55 @@ PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-se
 
 **Evidence.** `com.example.timesheet.AT05ReportTest` (8 tests) covers the endpoint over the real filter chain — PRD walkthrough totals, inclusive bounds, reversed range → 400, empty → `total 0` + `[]` (200, not 404/503), a User sees only their own rows, a User filtering by another user → 403, an Admin may filter by user, and no session → 401.
 
+### 2026-11-24 — P8 acceptance run: how AT-10 was executed
+
+**Decision.** AT-10 ("start from a fresh setup and follow the README to run the
+migration, seed, app and test") was executed against a **scratch database** created
+empty inside the same PostgreSQL 17 container (`timesheet_p8`). The development
+database `timesheet` was left untouched and the scratch database was dropped
+afterwards.
+
+**Why it was raised.** The README's own command is `docker compose up -d`, which
+starts the development database. A literally "fresh" run would need
+`docker compose down -v`, but that destroys the development data volume as a side
+effect of a documentation check. An empty database in the same instance reproduces
+exactly what AT-10 has to observe — Flyway applying `V1` then `V2` to
+`<< Empty Schema >>` — without a destructive step, and it is the same method P1 used
+to verify the migrations.
+
+**Alternatives considered.** (a) Scratch database (chosen); (b) `docker compose down -v`
+then `up -d` — rejected for destroying dev data; (c) rely on the integration tests,
+which already start a throwaway Testcontainers database — rejected because AT-10 is
+about following the README, not about the test harness.
+
+**Evidence.** Flyway on the empty database: `Current version of schema "public":
+<< Empty Schema >>` → `Migrating ... "1 - init"` → `"2 - seed"` →
+`Successfully applied 2 migrations ... now at version v2`; the app then started with
+`ddl-auto: validate` and no validation error; the seed held 3 users / 3 projects /
+0 timesheets; the full suite was `Tests run: 59, Failures: 0, Errors: 0, Skipped: 0`,
+`BUILD SUCCESS`. The step / expected / actual table is in the README, "AT-10 — fresh
+setup walkthrough", and the same scenarios were also walked over HTTP (401 → 403 →
+login 200 → report totals → logout 204 → 401). The OpenAPI contract at `/v3/api-docs`
+lists all nine paths of PRD §5, the report endpoint included.
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
 None. The two open points — 403 vs 404 for another user's timesheet by id, and the report's 503 mapping — are decided above (2026-11-24).
 
 ## Known limitations
 
-(add as discovered)
-
-- At the time of the framework decision (2026-11-23) there is no application code, no `pom.xml`, no migration and no frontend — only this documentation. The first runnable artifact arrives in Phase P0.
+- **CDC (PRD §8) is not implemented.** This is the optional phase (P9); the rules say
+  not to start it until asked. The report therefore reads PostgreSQL directly, and the
+  `503` response the PRD maps to an unavailable report source is unreachable today.
+- **The session store is in-memory** (`HttpSession`). It fits the single-instance lab
+  described by the rules; running the backend as more than one instance would need a
+  shared session store (JDBC/Redis) so that logout and deactivation stay immediate
+  across instances (FR-AUTH-02).
+- **The frontend has no automated tests.** `vitest` is deferred to the first frontend
+  test; the PRD's acceptance tests (AT-01..AT-05, AT-10) are API/end-to-end and are
+  covered by the backend suite plus the HTTP walkthrough in the README.
+- **Login has no rate limiting or lockout.** Neither the PRD nor the rules ask for it;
+  the generic failure message (FR-AUTH-01) prevents account enumeration but not
+  brute force.
+- **Deactivated users keep their timesheets** by design (users are deactivated, never
+  deleted, FR-AUTH-02); an Admin can still read those entries (PRD §2).
