@@ -253,7 +253,10 @@ frontend/
 | A8 | CDC (§8) stays out of scope until you ask | per the rules |
 | A9 | Delivery = this document + the P0..P8 plan; **no code until you approve** | per your instruction |
 
-**Open questions the PRD leaves silent** — the rules say don't guess, ask: (a) 403 vs 404 when a non-owner requests another user's timesheet by id — I lean **404** (do not reveal that the row exists) but this is your call; (b) exact status for a login attempt by an inactive account — I lean **401 with the same generic message** so it is indistinguishable from a bad password. I will raise both again at P6/P2 unless you decide now.
+**Open questions the PRD leaves silent** — the rules say don't guess, ask. Both were raised and are now **decided** (recorded in [docs/decisions.md](file:///c:/dev/timesheet/docs/decisions.md)):
+
+- (a) **403 vs 404** when a non-owner requests another user's timesheet by id → **404 when the row is not visible to the caller, 403 when it is visible but the operation is not allowed for their role** (so a User gets 404 for another user's row, an Admin gets 200 on read but 403 on write). Decided 2026-11-24; applied in P6.
+- (b) Status for a login attempt by an inactive account → **401 with the same generic message** as an unknown email or a wrong password, so it is indistinguishable from a bad password. Decided 2026-11-23; applied in P2.
 
 ---
 

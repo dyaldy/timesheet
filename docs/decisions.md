@@ -83,11 +83,34 @@ PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-se
 **2. Deactivating your own account is blocked (403), and so is removing the last active admin (403).**
 `PATCH /api/users/{id}` refuses to set `status = INACTIVE` when the caller is that same account, and refuses any change (demote-to-USER or deactivate) that would leave **zero** active admins. Both are `403` with distinct messages (`You cannot deactivate your own account`, `The system must keep at least one active admin`). **Reason:** without the first, an admin locks themselves out mid-session; without the second, demoting/deactivating the only remaining admin leaves the system with no one able to manage users, and users are deactivated rather than deleted (FR-AUTH-02) so there is no recovery path. The PRD is silent on both, so they were raised rather than guessed. **Evidence:** `AT02UserAdminTest` (`self-deactivate → 403`, `last-admin demote → 403`).
 
+### 2026-11-24 — Another user's timesheet by id: 404 when it is not visible, 403 when it is
+
+**Decision (the assistant was asked to settle this, 2026-11-24).** For `GET`, `PUT` and `DELETE /api/timesheets/{id}` the status follows **whether the row is visible to the caller**, not which permission is missing:
+
+| Caller | `GET` own | `GET` another user's | `PUT`/`DELETE` own | `PUT`/`DELETE` another user's | unknown id |
+| --- | --- | --- | --- | --- | --- |
+| **User** | 200 | **404** | 200 / 204 | **404** | 404 |
+| **Admin** | 200 | 200 | 200 / 204 | **403** | 404 |
+
+(200 = `GET` and a successful `PUT`; 204 = a successful `DELETE`.)
+
+**Reason.** The rule behind the whole table is one sentence: **404 when the row is not visible to the caller, 403 when it is visible but the operation is not allowed for their role.**
+
+- A **User** may never reach another user's data "through the list, the detail endpoint, or a user filter on the report" (PRD §2, project rules). From a User's point of view someone else's row does not exist anywhere, so the detail endpoint must not become the one place that reveals it. Answering **404** rather than **403** stops a User from probing ids to learn which timesheets exist and how many there are — a 403 would confirm the row is real.
+- An **Admin** *can* read every row (PRD §2: "Baca timesheet milik user lain | Ya"), so a row's existence is not a secret from an Admin. An Admin `PUT`/`DELETE` on someone else's entry is therefore a plain authorization failure — the row is visible but admins may not edit it (PRD §2: "Ubah atau hapus timesheet milik user lain | Tidak") — which is exactly what **403** means.
+
+**Alternatives considered.**
+- **403 everywhere for a non-owner.** Rejected: it makes the endpoint an existence oracle for a User, contradicting the "never access another user's data" rule the PRD states three times.
+- **404 for the Admin write as well.** Rejected: an Admin can already read the row, so 404 would be false information, and it would hide the genuine "admin may not edit others' entries" rule.
+- **404 everywhere for a non-owner, including non-ADMIN writes by role.** Rejected for the same reason as the previous option, and because it erases the distinction between "you cannot see this" and "you can see it but may not change it".
+
+**Consequences for P6.** `TimesheetService` resolves the row, then picks the status from `(rowVisibleToCaller, operationAllowed)`. The frontend needs no special case: a 404 renders "not found", a 403 renders "not allowed".
+
+**Evidence.** To be added with P6/AT-04 (`AT04AuthorizationTest`). Not yet implemented — nothing above is claimed to run until it does.
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
-This one is open. The PRD does not specify it and the rules say to ask rather than guess:
-
-1. **403 vs 404** when a non-owner requests another user's timesheet by id. Leaning **404** (do not disclose that the row exists). Needed by P6 / AT-04.
+None. The one open point — 403 vs 404 for another user's timesheet by id — is decided above (2026-11-24).
 
 ## Known limitations
 
