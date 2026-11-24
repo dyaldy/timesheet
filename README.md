@@ -167,7 +167,7 @@ passed; running the same command in your own terminal is unaffected.
 
 ## Acceptance test results
 
-Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01, AT-02, AT-03 and AT-04 are already covered by the automated backend suite:
+Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01, AT-02, AT-03, AT-04 and AT-05 are already covered by the automated backend suite:
 
 | Test | PRD | Command | Result |
 | --- | --- | --- | --- |
@@ -175,6 +175,7 @@ Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-
 | AT-02 — user management | FR-USER-01/02, §6 AT-02 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT02UserAdminTest` (12 tests): `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 38, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
 | AT-03 — timesheet duration (create, list, update, delete) | FR-TIME-01/02/03/04, §6 AT-03 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT03TimesheetDurationTest` (22 tests): `Tests run: 22, Failures: 0, Errors: 0, Skipped: 0` |
 | AT-04 — ownership and admin read-only | FR-TIME-02/03/04, FR-REPORT-02, §6 AT-04 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT04AuthorizationTest` (5 tests): `Tests run: 5, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
+| AT-05 — report totals | FR-REPORT-01/02, §6 AT-05 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT05ReportTest` (8 tests): `Tests run: 8, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 59, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
 
 `AT01AuthTest` drives the real filter chain over HTTP — session and CSRF included, no test-only bypass — and asserts:
 
@@ -217,4 +218,13 @@ Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-
 - an unknown id → 404 for both roles;
 - the detail API without a session → 401.
 
-*(AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*
+*(AT-10 remains for its phase; the full step/expected/actual table lands in P8.)*
+
+`AT05ReportTest` drives the same real filter chain and asserts (FR-REPORT-01/02, AT-05):
+
+- `GET /api/reports/timesheets` follows the PRD §6.1 walkthrough — create 90 and 30 minutes (total 120 = `2:00`), update the first to 60 (total 90 = `1:30`), delete the second (total 60 = `1:00`) — so the running total reflects each write at once, and each per-(user, project) row agrees with the grand total;
+- the date range is **inclusive** on both ends (an entry on `date_from` and one on `date_to` are both counted), and a reversed range → 400;
+- an empty result → **200** with `totalMinutes: 0`, `totalHoursMinutes: "0:00"` and an empty `items` list — not 404 and not 503 (the 2026-11-24 decision in `docs/decisions.md`);
+- a User sees **only their own** rows, even with no user filter;
+- a User passing another user's `userId` → **403** (`ReportService.USER_FILTER_MESSAGE`); an Admin may filter by user;
+- the report endpoint without a session → 401.

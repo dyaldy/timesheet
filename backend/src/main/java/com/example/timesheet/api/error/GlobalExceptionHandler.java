@@ -24,7 +24,9 @@ import com.example.timesheet.service.UserNotFoundException;
  *
  * <p>Errors raised before a controller is reached — 401 with no session, 403
  * from the filter chain — are answered in {@code config/SecurityConfig} instead.
- * 503 (report data source not ready) gets its handler in the report phase.
+ * There is no 503 handler: the PRD maps 503 to "report source unavailable or not
+ * ready", which describes the optional CDC source (PRD section 8, deferred), not
+ * the PostgreSQL path every endpoint uses ({@code docs/decisions.md}, 2026-11-24).
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {

@@ -1,6 +1,7 @@
 package com.example.timesheet.persistence.repository;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -66,5 +67,43 @@ public interface TimesheetRepository extends JpaRepository<TimesheetEntity, Long
 	@EntityGraph(attributePaths = "project")
 	@Query("select t from TimesheetEntity t where t.id = :id")
 	Optional<TimesheetEntity> findByIdWithProject(@Param("id") Long id);
+
+	/**
+	 * The report's totals, grouped per user and project (FR-REPORT-01): the
+	 * number of entries and the summed duration of every row the filters and
+	 * the caller's permissions allow.
+	 *
+	 * <p>{@code scopedUserId} is the single permission scoping the query needs.
+	 * The service always sets it — to the caller's own id for a User, and to the
+	 * requested user (or {@code null} for "everyone") for an Admin — so, exactly
+	 * as in {@link #findAllForUser}, there is no path by which a User reaches
+	 * another account's minutes. A {@code null} value means "no user
+	 * restriction" and is only ever passed by an Admin.
+	 *
+	 * <p>{@code dateFrom} / {@code dateTo} are inclusive bounds (PRD section 4);
+	 * rejecting a reversed range is a service decision (400), not a query. The
+	 * absent-filter idiom is the same {@code coalesce(:param, column)} used
+	 * above, for the same PostgreSQL type-inference reason.
+	 *
+	 * <p>The totals are computed here and never stored: the rule is to sum the
+	 * rows matching the filters on each request (FR-REPORT-01, project rules).
+	 * Grouping by name as well as id keeps the DTO mapping to plain columns;
+	 * ordering by user then project keeps a stable shape between calls.
+	 */
+	@Query("""
+			select new com.example.timesheet.persistence.repository.ReportGroup(
+				u.id, u.name, p.id, p.code, p.name, count(t.id), sum(t.durationMinutes))
+			from TimesheetEntity t
+			join t.user u
+			join t.project p
+			where t.user.id = coalesce(:scopedUserId, t.user.id)
+			  and t.workDate >= coalesce(:dateFrom, t.workDate)
+			  and t.workDate <= coalesce(:dateTo, t.workDate)
+			  and t.project.id = coalesce(:projectId, t.project.id)
+			group by u.id, u.name, p.id, p.code, p.name
+			order by u.name asc, p.code asc
+			""")
+	List<ReportGroup> summarize(@Param("scopedUserId") Long scopedUserId, @Param("dateFrom") LocalDate dateFrom,
+			@Param("dateTo") LocalDate dateTo, @Param("projectId") Long projectId);
 
 }

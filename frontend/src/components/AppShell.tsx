@@ -27,6 +27,9 @@ export default function AppShell() {
           {/* Timesheets are the signed-in user's own entries, so this link is
               shown to every role. */}
           <NavLink to="/timesheets">Timesheets</NavLink>
+          {/* The report is for every role too: a User sees their own totals, an
+              Admin may also filter by user. */}
+          <NavLink to="/reports">Reports</NavLink>
           {/* User management is admin-only, so the link is hidden from a User.
               `RequireRole` on the route enforces the same rule in the UI. */}
           {user?.role === 'ADMIN' && <NavLink to="/users">Users</NavLink>}

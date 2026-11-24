@@ -108,9 +108,21 @@ PRD §4 fixes `email` as `UNIQUE` but does not say whether uniqueness is case-se
 
 **Evidence.** `com.example.timesheet.AT04AuthorizationTest` (5 tests) walks the whole table over the real filter chain: a User reads their own entry (200, `editable=true`); a User is refused another user's entry as 404 on `GET`, `PUT` **and** `DELETE`; an Admin reads another user's entry (200, `editable=false`) but gets 403 with `TimesheetService.MODIFY_MESSAGE` on `PUT`/`DELETE`; an unknown id is 404 for both roles; and the detail API needs a session (401). `.\mvnw.cmd test` → `Tests run: 51, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` — see README, "Acceptance test results".
 
+### 2026-11-24 — Report endpoint: no 503 path; the code is reserved for the CDC phase
+
+**Decision (user, 2026-11-24).** `GET /api/reports/timesheets` has **no 503 response** in this phase. 503 is **not** returned by the report endpoint today; the status stays reserved for the optional CDC data source (PRD §8), which is deferred and not started until asked. The report reads PostgreSQL directly through `TimesheetRepository.summarize` and aggregates with `SUM(duration_minutes)` per request.
+
+**Why it was raised.** PRD §5 maps **503** to *"report data source unavailable or not ready"*. PRD §8/§9 describe a CDC→MongoDB feed as **optional**, and the rules say not to start CDC until asked. Until that feed exists there is nothing that can be "unavailable or not ready", so a 503 handler would be unreachable code — which the rules forbid ("don't add error handling for scenarios that can't happen") and which a reviewer could not exercise.
+
+**Options.** (a) Skip 503 and document it (chosen); (b) emit 503 whenever the report has no rows. Option (b) was rejected because "no entries match the filters" is defined by the rules as **total 0 and an empty list, not an error**, and 503 would also mislabel a genuinely empty result as a failure. (The reversed-range case stays 400, and the empty case stays 200.)
+
+**Consequences.** `ReportService.summarize` returns `ReportResponse` for every valid request; there is no readiness check and no `503` branch in `GlobalExceptionHandler` (its javadoc now says the status is reserved for the CDC phase). If CDC is later started, the 503 path is added in that phase together with the readiness probe that can actually produce it.
+
+**Evidence.** `com.example.timesheet.AT05ReportTest` (8 tests) covers the endpoint over the real filter chain — PRD walkthrough totals, inclusive bounds, reversed range → 400, empty → `total 0` + `[]` (200, not 404/503), a User sees only their own rows, a User filtering by another user → 403, an Admin may filter by user, and no session → 401.
+
 ### Pending decisions (PRD is silent — raised, not guessed)
 
-None. The one open point — 403 vs 404 for another user's timesheet by id — is decided above (2026-11-24).
+None. The two open points — 403 vs 404 for another user's timesheet by id, and the report's 503 mapping — are decided above (2026-11-24).
 
 ## Known limitations
 

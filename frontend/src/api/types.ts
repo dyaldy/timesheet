@@ -110,3 +110,32 @@ export interface PageResponse<T> {
   totalElements: number
   totalPages: number
 }
+
+/**
+ * One (user, project) group of the report (`GET /api/reports/timesheets`,
+ * FR-REPORT-01): how many entries the caller may see and how long they add up
+ * to, in both minutes and the `h:mm` display form.
+ */
+export interface ReportRow {
+  userId: number
+  userName: string
+  projectId: number
+  projectCode: string
+  projectName: string
+  entryCount: number
+  totalMinutes: number
+  totalHoursMinutes: string
+}
+
+/**
+ * The body of `GET /api/reports/timesheets` (FR-REPORT-01/02). The grand total
+ * sits alongside the per-(user, project) `items`; an empty result is totals of
+ * `0`, `"0:00"`, and an empty list — never an error. The server scopes the rows
+ * to the caller's role, so a User only ever sees their own totals.
+ */
+export interface ReportResponse {
+  totalEntries: number
+  totalMinutes: number
+  totalHoursMinutes: string
+  items: ReportRow[]
+}

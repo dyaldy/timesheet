@@ -5,6 +5,7 @@ import AccessDeniedPage from './features/auth/AccessDeniedPage'
 import LoginPage from './features/auth/LoginPage'
 import RequireAuth from './features/auth/RequireAuth'
 import RequireRole from './features/auth/RequireRole'
+import ReportPage from './features/reports/ReportPage'
 import TimesheetDetailPage from './features/timesheets/TimesheetDetailPage'
 import TimesheetListPage from './features/timesheets/TimesheetListPage'
 import UserListPage from './features/users/UserListPage'
@@ -30,6 +31,9 @@ export const router = createBrowserRouter([
       { path: 'timesheets', element: <TimesheetListPage /> },
       // One entry's detail / edit / delete screen (FR-TIME-02/03/04).
       { path: 'timesheets/:id', element: <TimesheetDetailPage /> },
+      // The report is for every signed-in role: a User sees their own totals,
+      // an Admin may also filter by user (FR-REPORT-01/02).
+      { path: 'reports', element: <ReportPage /> },
       {
         path: 'users',
         element: (
