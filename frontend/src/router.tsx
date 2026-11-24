@@ -5,6 +5,7 @@ import AccessDeniedPage from './features/auth/AccessDeniedPage'
 import LoginPage from './features/auth/LoginPage'
 import RequireAuth from './features/auth/RequireAuth'
 import RequireRole from './features/auth/RequireRole'
+import TimesheetListPage from './features/timesheets/TimesheetListPage'
 import UserListPage from './features/users/UserListPage'
 
 /**
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'timesheets', element: <TimesheetListPage /> },
       {
         path: 'users',
         element: (

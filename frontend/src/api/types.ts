@@ -61,3 +61,44 @@ export interface ProjectResponse {
   code: string
   name: string
 }
+
+/**
+ * One timesheet entry as `GET /api/timesheets` exposes it (FR-TIME-02). The
+ * project is flattened to its code and name so the list needs no second call.
+ * `durationMinutes` is a whole number of minutes; `notes` is `null` when the
+ * entry has none.
+ */
+export interface TimesheetResponse {
+  id: number
+  workDate: string
+  projectId: number
+  projectCode: string
+  projectName: string
+  activity: string
+  durationMinutes: number
+  notes: string | null
+}
+
+/**
+ * Body of `POST /api/timesheets` (FR-TIME-01). The owner is taken from the
+ * session by the backend, so — by design — there is no user id here.
+ */
+export interface TimesheetCreateRequest {
+  workDate: string
+  projectId: number
+  activity: string
+  durationMinutes: number
+  notes?: string
+}
+
+/**
+ * The shape every paginated list endpoint returns. `page` is zero-based and
+ * `items` is never `null` — an empty result is an empty list, not an error.
+ */
+export interface PageResponse<T> {
+  items: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}

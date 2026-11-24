@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.example.timesheet.service.DuplicateEmailException;
 import com.example.timesheet.service.ForbiddenException;
 import com.example.timesheet.service.InvalidCredentialsException;
+import com.example.timesheet.service.InvalidRequestException;
 import com.example.timesheet.service.NotAuthenticatedException;
 import com.example.timesheet.service.UserNotFoundException;
 
@@ -58,6 +59,17 @@ public class GlobalExceptionHandler {
 			.map(error -> error.getField() + ": " + error.getDefaultMessage())
 			.collect(Collectors.joining("; "));
 		return ResponseEntity.badRequest().body(new ApiErrorResponse(message.isEmpty() ? "Invalid request" : message));
+	}
+
+	/**
+	 * A request that is well-formed but breaks an input rule the DTO cannot
+	 * express — a reversed date range, an unknown or inactive project, a page
+	 * size out of range (FR-TIME-01/02, FR-REPORT-01). 400, with the service's
+	 * own message so the form can show it.
+	 */
+	@ExceptionHandler(InvalidRequestException.class)
+	ResponseEntity<ApiErrorResponse> handleInvalidRequest(InvalidRequestException exception) {
+		return ResponseEntity.badRequest().body(new ApiErrorResponse(exception.getMessage()));
 	}
 
 	/**

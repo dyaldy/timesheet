@@ -12,7 +12,7 @@ export default function HomePage() {
           You are signed in as <strong>{user.name}</strong> ({user.email}), role {user.role}.
         </p>
       )}
-      <p>Timesheet, project and report screens arrive in later phases.</p>
+      <p>Report screens arrive in a later phase.</p>
     </section>
   )
 }

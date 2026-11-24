@@ -4,7 +4,7 @@ Mini project: Timesheet application (see [docs/PRD.md](docs/PRD.md)).
 
 Technical decisions live in [docs/decisions.md](docs/decisions.md).
 
-> **Status:** Phases **P0** (skeleton & gates), **P1** (schema & seed), **P2** (authentication), **P3** (user management) and **P4** (projects) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. P2: `POST /api/auth/login`, `POST /api/auth/logout` (204) and `GET /api/me` on a server-side session — a User signs in, an unauthenticated visitor is sent to the login page, a wrong password / unknown email / inactive account all get the same 401, and a deactivated account loses access on its next request (FR-AUTH-01/02, AT-01). P3: admin-only `GET /api/users`, `POST /api/users` (201) and `PATCH /api/users/{id}` (name/role/status only, 409 on a duplicate email) plus the admin users screen (list, create, change role, activate/deactivate) — a User gets 403 from the API and never sees the screen (FR-USER-01/02, AT-02). P4: authenticated `GET /api/projects` returns only the **active** seed projects (APOLLO, INTERNAL — the inactive LEGACY is excluded), exposed as `id`/`code`/`name`, with the `ProjectSelect` component that the timesheet form (P5) will use (PRD §4, FR-TIME-01). Everything from P5 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
+> **Status:** Phases **P0** (skeleton & gates), **P1** (schema & seed), **P2** (authentication), **P3** (user management), **P4** (projects) and **P5** (timesheet create & list) are in place and verified. P0: backend and frontend scaffolded, `/actuator/health` is `UP`, the OpenAPI endpoints render, CORS is configured. P1: Flyway `V1` (schema) + `V2` (seed) apply cleanly to an **empty** PostgreSQL 17 database, the app starts with `ddl-auto: validate`, and the frontend has the single API client (`frontend/src/api/client.ts`) that later phases build on. P2: `POST /api/auth/login`, `POST /api/auth/logout` (204) and `GET /api/me` on a server-side session — a User signs in, an unauthenticated visitor is sent to the login page, a wrong password / unknown email / inactive account all get the same 401, and a deactivated account loses access on its next request (FR-AUTH-01/02, AT-01). P3: admin-only `GET /api/users`, `POST /api/users` (201) and `PATCH /api/users/{id}` (name/role/status only, 409 on a duplicate email) plus the admin users screen (list, create, change role, activate/deactivate) — a User gets 403 from the API and never sees the screen (FR-USER-01/02, AT-02). P4: authenticated `GET /api/projects` returns only the **active** seed projects (APOLLO, INTERNAL — the inactive LEGACY is excluded), exposed as `id`/`code`/`name`, with the `ProjectSelect` component the timesheet screen uses (PRD §4, FR-TIME-01). P5: `POST /api/timesheets` (201, owner taken from the session, never the body) and `GET /api/timesheets` with pagination plus date-range and project filters, always scoped to the caller; the duration rule (a positive whole number of minutes — never empty, 0, negative or fractional) is enforced at the DTO, in the service **and** by a DB CHECK, and the frontend has the new-entry form with per-field errors and the filterable, paginated list (FR-TIME-01/02, AT-03 create/read half). Everything from P6 onward is still to come. Rows marked *(pending)* are confirmed as the code lands in later phases. Nothing below is claimed to run until it does.
 
 ## Stack
 
@@ -42,7 +42,7 @@ timesheet/
 
 Backend package structure: `com.example.timesheet.api` (presentation) / `.service` (logic, permissions, transactions) / `.persistence` (entities, repositories).
 
-Frontend structure: `src/api` (the API client and shared wire types) / `src/features/<feature>` (auth, users, projects so far) / `src/components` (the app shell) / `src/router.tsx` (the route table).
+Frontend structure: `src/api` (the API client and shared wire types) / `src/features/<feature>` (auth, users, projects, timesheets so far) / `src/components` (the app shell) / `src/router.tsx` (the route table).
 
 ## Configuration
 
@@ -167,12 +167,13 @@ passed; running the same command in your own terminal is unaffected.
 
 ## Acceptance test results
 
-Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01 and AT-02 are already covered by the automated backend suite:
+Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-01, AT-02 and the create/read half of AT-03 are already covered by the automated backend suite:
 
 | Test | PRD | Command | Result |
 | --- | --- | --- | --- |
 | AT-01 — authentication | FR-AUTH-01/02, §6 AT-01 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT01AuthTest` (9 tests): `Tests run: 9, Failures: 0, Errors: 0, Skipped: 0` |
-| AT-02 — user management | FR-USER-01/02, §6 AT-02 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT02UserAdminTest` (12 tests): `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 22, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
+| AT-02 — user management | FR-USER-01/02, §6 AT-02 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT02UserAdminTest` (12 tests): `Tests run: 12, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 38, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
+| AT-03 — timesheet duration (create/read half) | FR-TIME-01/02, §6 AT-03 | `cd backend` → `.\mvnw.cmd test` | **Pass** — `com.example.timesheet.AT03TimesheetDurationTest` (14 tests): `Tests run: 14, Failures: 0, Errors: 0, Skipped: 0`. Whole suite: `Tests run: 38, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` |
 
 `AT01AuthTest` drives the real filter chain over HTTP — session and CSRF included, no test-only bypass — and asserts:
 
@@ -195,4 +196,13 @@ Per PRD §6, with step / expected / actual / Pass-Fail recorded in Phase P8. AT-
 - a non-admin (role `USER`) calling any `/api/users` route → 403; an anonymous caller → 401; a structurally invalid body or an unknown role value → 400;
 - an admin deactivating their own account → 403, and a change that would remove the last active admin → 403 (the two P3 safety guards in `docs/decisions.md`).
 
-*(AT-03..AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*
+`AT03TimesheetDurationTest` drives the same real filter chain and asserts (FR-TIME-01/02, AT-03 create/read half):
+
+- `POST /api/timesheets` → 201 and the entry is owned by the session's user, while a `userId` in the body is ignored;
+- a duration of 90 is accepted; an empty, 0, negative or fractional duration → 400 (the rule is enforced at the DTO, in the service, and by the DB CHECK);
+- an unknown or inactive project → 400 (timesheets may only reference active projects);
+- `GET /api/timesheets` returns only the caller's own entries — a second User, and an Admin, see nothing of the first user's;
+- the period filter is inclusive, the project filter narrows the list, results are newest-first, and `page`/`size` paginate;
+- a reversed range (`dateFrom` after `dateTo`) and an out-of-range page size → 400; an unauthenticated call → 401.
+
+*(AT-03's update/delete half arrives with P6; AT-04/AT-05 and AT-10 remain for their phases; the full step/expected/actual table lands in P8.)*
