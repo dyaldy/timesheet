@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import type { TimesheetResponse } from '../../api/types'
+import EmptyState from '../../components/EmptyState'
 import TimesheetForm from './TimesheetForm'
 import { deleteTimesheet, getTimesheet } from './api'
 
@@ -58,24 +59,43 @@ export default function TimesheetDetailPage() {
     }
   }
 
+  // Nothing loaded and something failed: there is no record to show at all.
   if (error !== null && entry === null) {
     return (
-      <section className="timesheet-detail">
-        <p className="form-error" role="alert">
+      <section className="page page--centered">
+        <EmptyState
+          title="This entry is not available"
+          variant="muted"
+          action={
+            <Link className="btn" to="/timesheets">
+              Back to timesheets
+            </Link>
+          }
+        >
           {error}
-        </p>
-        <Link to="/timesheets">Back to timesheets</Link>
+        </EmptyState>
       </section>
     )
   }
 
   if (entry === null) {
-    return <p>Loading…</p>
+    return (
+      <section className="page">
+        <div className="card" role="status" aria-busy="true">
+          <div className="card__body skeleton-stack">
+            <span className="skeleton skeleton--title" style={{ width: '9rem' }} />
+            <span className="skeleton skeleton--line" />
+            <span className="skeleton skeleton--line" />
+            <span className="visually-hidden">Loading the entry…</span>
+          </div>
+        </div>
+      </section>
+    )
   }
 
   if (editing) {
     return (
-      <section className="timesheet-detail">
+      <section className="page">
         {/* Keyed by id so the form rebuilds from this entry's values if a
             different entry is opened in place. */}
         <TimesheetForm
@@ -92,58 +112,80 @@ export default function TimesheetDetailPage() {
   }
 
   return (
-    <section className="timesheet-detail">
-      <div className="timesheets-header">
-        <h2>Entry #{entry.id}</h2>
-        <Link to="/timesheets">Back to timesheets</Link>
+    <section className="page">
+      <header className="page__head">
+        <div>
+          <p className="eyebrow">Entry</p>
+          <h2 className="page__title">Entry #{entry.id}</h2>
+        </div>
+        <div className="page__actions">
+          <Link className="btn" to="/timesheets">
+            Back to timesheets
+          </Link>
+        </div>
+      </header>
+
+      <div className="card">
+        <dl className="detail">
+          <dt>Work date</dt>
+          <dd>{entry.workDate}</dd>
+          <dt>Project</dt>
+          <dd>
+            <span className="stamp">{entry.projectCode}</span> {entry.projectName}
+          </dd>
+          <dt>Activity</dt>
+          <dd>{entry.activity}</dd>
+          <dt>Duration</dt>
+          <dd>
+            <span className="chip--time">{entry.durationMinutes}</span>{' '}
+            {entry.durationMinutes === 1 ? 'minute' : 'minutes'}
+          </dd>
+          <dt>Notes</dt>
+          <dd>{entry.notes ?? '—'}</dd>
+        </dl>
       </div>
 
-      <dl className="timesheet-fields">
-        <dt>Work date</dt>
-        <dd>{entry.workDate}</dd>
-        <dt>Project</dt>
-        <dd>
-          {entry.projectCode} — {entry.projectName}
-        </dd>
-        <dt>Activity</dt>
-        <dd>{entry.activity}</dd>
-        <dt>Duration</dt>
-        <dd>{entry.durationMinutes} minutes</dd>
-        <dt>Notes</dt>
-        <dd>{entry.notes ?? '—'}</dd>
-      </dl>
-
       {!entry.editable && (
-        <p className="timesheet-readonly-note">
+        <p className="notice">
           This entry belongs to another user, so it is read-only. Only the owner can change or
           delete it.
         </p>
       )}
 
       {error !== null && (
-        <p className="form-error" role="alert">
+        <p className="notice notice--error" role="alert">
           {error}
         </p>
       )}
 
       {entry.editable && (
-        <div className="timesheet-detail-actions">
-          <button type="button" onClick={() => setEditing(true)}>
-            Edit
+        <div className="form-actions">
+          <button className="btn" type="button" onClick={() => setEditing(true)}>
+            Edit entry
           </button>
 
           {confirmingDelete ? (
             <>
               <span>Delete this entry?</span>
-              <button type="button" disabled={deleting} onClick={() => void handleDelete()}>
+              <button
+                className="btn btn--danger"
+                type="button"
+                disabled={deleting}
+                onClick={() => void handleDelete()}
+              >
                 {deleting ? 'Deleting…' : 'Yes, delete'}
               </button>
-              <button type="button" disabled={deleting} onClick={() => setConfirmingDelete(false)}>
-                Cancel
+              <button
+                className="btn btn--ghost"
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Keep it
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => setConfirmingDelete(true)}>
+            <button className="btn btn--danger" type="button" onClick={() => setConfirmingDelete(true)}>
               Delete
             </button>
           )}

@@ -9,6 +9,12 @@ interface ProjectSelectProps {
   value: string
   onChange: (value: string) => void
   disabled?: boolean
+  /** Marks the control invalid for assistive tech (FR-TIME-01). */
+  invalid?: boolean
+  /** Id of the message describing the field, so the error is announced with it. */
+  describedBy?: string
+  /** Defaults to the shared `.select` styling; callers may add a size modifier. */
+  className?: string
 }
 
 /**
@@ -20,7 +26,15 @@ interface ProjectSelectProps {
  * A failed load is shown next to the field rather than swallowed — an empty
  * select would otherwise look like "no projects exist".
  */
-export default function ProjectSelect({ id, value, onChange, disabled = false }: ProjectSelectProps) {
+export default function ProjectSelect({
+  id,
+  value,
+  onChange,
+  disabled = false,
+  invalid = false,
+  describedBy,
+  className = 'select',
+}: ProjectSelectProps) {
   const [projects, setProjects] = useState<ProjectResponse[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -46,7 +60,7 @@ export default function ProjectSelect({ id, value, onChange, disabled = false }:
 
   if (error !== null) {
     return (
-      <p className="form-error" role="alert">
+      <p className="field-error" role="alert">
         {error}
       </p>
     )
@@ -54,9 +68,12 @@ export default function ProjectSelect({ id, value, onChange, disabled = false }:
 
   return (
     <select
+      className={className}
       id={id}
       value={value}
       disabled={disabled || projects === null}
+      aria-invalid={invalid ? true : undefined}
+      aria-describedby={describedBy}
       onChange={(event) => onChange(event.target.value)}
     >
       <option value="">{projects === null ? 'Loading…' : 'Select a project'}</option>

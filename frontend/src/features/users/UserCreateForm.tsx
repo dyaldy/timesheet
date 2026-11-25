@@ -33,47 +33,82 @@ export default function UserCreateForm({ onCreated }: { onCreated: () => void })
   }
 
   return (
-    <form className="user-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-      <h3>New user</h3>
+    <form className="form form-card card" onSubmit={(event) => void handleSubmit(event)} noValidate>
+      <h3 className="card__title">New user</h3>
 
-      <label htmlFor="new-name">Name</label>
-      <input id="new-name" value={name} onChange={(event) => setName(event.target.value)} required />
+      <div className="field">
+        <label className="field__label" htmlFor="new-name">
+          Name
+        </label>
+        <input
+          className="input"
+          id="new-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+        />
+      </div>
 
-      <label htmlFor="new-email">Email</label>
-      <input
-        id="new-email"
-        type="email"
-        autoComplete="off"
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        required
-      />
+      <div className="field">
+        <label className="field__label" htmlFor="new-email">
+          Email
+        </label>
+        <input
+          className="input"
+          id="new-email"
+          type="email"
+          autoComplete="off"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+        />
+      </div>
 
-      <label htmlFor="new-password">Initial password</label>
-      <input
-        id="new-password"
-        type="password"
-        autoComplete="new-password"
-        value={password}
-        onChange={(event) => setPassword(event.target.value)}
-        required
-      />
+      <div className="field">
+        <label className="field__label" htmlFor="new-password">
+          Initial password
+        </label>
+        <input
+          className="input"
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          aria-describedby="new-password-hint"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
+        <p className="field__hint" id="new-password-hint">
+          The admin sets the first password; the account holder can change it later.
+        </p>
+      </div>
 
-      <label htmlFor="new-role">Role</label>
-      <select id="new-role" value={role} onChange={(event) => setRole(event.target.value as Role)}>
-        <option value="USER">USER</option>
-        <option value="ADMIN">ADMIN</option>
-      </select>
+      <div className="field">
+        <label className="field__label" htmlFor="new-role">
+          Role
+        </label>
+        <select
+          className="select"
+          id="new-role"
+          value={role}
+          onChange={(event) => setRole(event.target.value as Role)}
+        >
+          <option value="USER">USER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+      </div>
 
       {error !== null && (
-        <p className="form-error" role="alert">
+        <p className="notice notice--error" role="alert">
           {error}
         </p>
       )}
 
-      <button type="submit" disabled={submitting}>
-        {submitting ? 'Creating…' : 'Create user'}
-      </button>
+      <div className="form-actions">
+        <button className="btn btn--primary" type="submit" disabled={submitting}>
+          {submitting ? 'Creating…' : 'Create user'}
+        </button>
+      </div>
     </form>
   )
 }

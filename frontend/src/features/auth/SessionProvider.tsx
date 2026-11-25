@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
 import type { LoginRequest, MeResponse } from '../../api/types'
+import Logo from '../../components/Logo'
 import { SessionContext, type SessionValue } from './session'
 
 type SessionState =
@@ -70,7 +71,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   )
 
   if (state.status === 'loading') {
-    return <p className="session-loading">Loading…</p>
+    return (
+      <div className="session-loading" role="status">
+        <span className="session-loading__brand">
+          <Logo className="app-brand__mark" />
+          Timesheet
+        </span>
+        <span className="session-loading__bar" aria-hidden="true">
+          <span />
+        </span>
+        <span className="visually-hidden">Loading your session…</span>
+      </div>
+    )
   }
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

@@ -106,68 +106,118 @@ export default function TimesheetForm({ entry, onSaved, onCancel }: TimesheetFor
   }
 
   return (
-    <form className="timesheet-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
-      <h3>{editing ? 'Edit entry' : 'New entry'}</h3>
+    <form className="form form-card card" onSubmit={(event) => void handleSubmit(event)} noValidate>
+      <h3 className="card__title">{editing ? 'Edit entry' : 'New entry'}</h3>
 
-      <label htmlFor="ts-date">Work date</label>
-      <input
-        id="ts-date"
-        type="date"
-        value={workDate}
-        aria-invalid={fieldErrors.workDate !== undefined}
-        onChange={(event) => setWorkDate(event.target.value)}
-      />
-      {fieldErrors.workDate !== undefined && <p className="field-error">{fieldErrors.workDate}</p>}
+      <div className="field">
+        <label className="field__label" htmlFor="ts-date">
+          Work date
+        </label>
+        <input
+          className="input"
+          id="ts-date"
+          type="date"
+          value={workDate}
+          aria-invalid={fieldErrors.workDate !== undefined}
+          aria-describedby={fieldErrors.workDate !== undefined ? 'ts-date-error' : undefined}
+          onChange={(event) => setWorkDate(event.target.value)}
+        />
+        {fieldErrors.workDate !== undefined && (
+          <p className="field-error" id="ts-date-error">
+            {fieldErrors.workDate}
+          </p>
+        )}
+      </div>
 
-      <label htmlFor="ts-project">Project</label>
-      <ProjectSelect id="ts-project" value={projectId} onChange={setProjectId} />
-      {fieldErrors.projectId !== undefined && <p className="field-error">{fieldErrors.projectId}</p>}
+      <div className="field">
+        <label className="field__label" htmlFor="ts-project">
+          Project
+        </label>
+        <ProjectSelect
+          id="ts-project"
+          value={projectId}
+          onChange={setProjectId}
+          invalid={fieldErrors.projectId !== undefined}
+          describedBy={fieldErrors.projectId !== undefined ? 'ts-project-error' : undefined}
+        />
+        {fieldErrors.projectId !== undefined && (
+          <p className="field-error" id="ts-project-error">
+            {fieldErrors.projectId}
+          </p>
+        )}
+      </div>
 
-      <label htmlFor="ts-activity">Activity</label>
-      <input
-        id="ts-activity"
-        maxLength={200}
-        value={activity}
-        aria-invalid={fieldErrors.activity !== undefined}
-        onChange={(event) => setActivity(event.target.value)}
-      />
-      {fieldErrors.activity !== undefined && <p className="field-error">{fieldErrors.activity}</p>}
+      <div className="field">
+        <label className="field__label" htmlFor="ts-activity">
+          Activity
+        </label>
+        <input
+          className="input"
+          id="ts-activity"
+          maxLength={200}
+          value={activity}
+          aria-invalid={fieldErrors.activity !== undefined}
+          aria-describedby={fieldErrors.activity !== undefined ? 'ts-activity-error' : undefined}
+          onChange={(event) => setActivity(event.target.value)}
+        />
+        {fieldErrors.activity !== undefined && (
+          <p className="field-error" id="ts-activity-error">
+            {fieldErrors.activity}
+          </p>
+        )}
+      </div>
 
-      <label htmlFor="ts-duration">Duration (minutes)</label>
-      <input
-        id="ts-duration"
-        inputMode="numeric"
-        value={duration}
-        aria-invalid={fieldErrors.durationMinutes !== undefined}
-        onChange={(event) => setDuration(event.target.value)}
-      />
-      {fieldErrors.durationMinutes !== undefined && (
-        <p className="field-error">{fieldErrors.durationMinutes}</p>
-      )}
+      <div className="field">
+        <label className="field__label" htmlFor="ts-duration">
+          Duration
+        </label>
+        <input
+          className="input"
+          id="ts-duration"
+          inputMode="numeric"
+          value={duration}
+          aria-invalid={fieldErrors.durationMinutes !== undefined}
+          aria-describedby={fieldErrors.durationMinutes !== undefined ? 'ts-duration-error' : undefined}
+          onChange={(event) => setDuration(event.target.value)}
+        />
+        {fieldErrors.durationMinutes !== undefined ? (
+          <p className="field-error" id="ts-duration-error">
+            {fieldErrors.durationMinutes}
+          </p>
+        ) : (
+          <p className="field__hint">Whole minutes, more than zero.</p>
+        )}
+      </div>
 
-      <label htmlFor="ts-notes">Notes (optional)</label>
-      <textarea
-        id="ts-notes"
-        rows={2}
-        maxLength={1000}
-        value={notes}
-        onChange={(event) => setNotes(event.target.value)}
-      />
+      <div className="field">
+        <label className="field__label" htmlFor="ts-notes">
+          Notes
+        </label>
+        <textarea
+          className="textarea"
+          id="ts-notes"
+          rows={2}
+          maxLength={1000}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+        />
+        <p className="field__hint">Optional — up to 1000 characters.</p>
+      </div>
 
       {error !== null && (
-        <p className="form-error" role="alert">
+        <p className="notice notice--error" role="alert">
           {error}
         </p>
       )}
 
-      <div className="timesheet-form-actions">
-        <button type="submit" disabled={submitting}>
+      <div className="form-actions">
+        <button className="btn btn--primary" type="submit" disabled={submitting}>
           {submitting ? 'Saving…' : editing ? 'Save changes' : 'Save entry'}
         </button>
         {/* A host that only shows the form while needed (the list) passes
             `onCancel`; the detail page always shows it, so it does not. */}
         {onCancel !== undefined && (
-          <button type="button" onClick={onCancel} disabled={submitting}>
+          <button className="btn btn--ghost" type="button" onClick={onCancel} disabled={submitting}>
             Cancel
           </button>
         )}

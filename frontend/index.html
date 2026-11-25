@@ -3,7 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Timesheet — a small ledger for working hours. Record your time, read your totals, and keep the week accountable."
+    />
+    <!-- Paint the browser chrome and the initial canvas in the theme's own paper,
+         so the first frame is not a white flash before the CSS arrives. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fdf8f1" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1c1713" />
     <title>Timesheet</title>
   </head>
   <body>

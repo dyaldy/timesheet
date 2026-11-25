@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ApiError } from '../../api/client'
+import Logo from '../../components/Logo'
 import { useSession } from './session'
 
 /**
@@ -38,41 +39,62 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login">
-      <h1>Sign in</h1>
-      <form onSubmit={(event) => void handleSubmit(event)} noValidate>
-        <label htmlFor="email">Email</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
+    <main className="auth">
+      <div className="auth__card">
+        <Link className="auth__brand" to="/">
+          <Logo className="app-brand__mark" />
+          Timesheet
+        </Link>
 
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-        />
+        <h1 className="auth__title">Sign in</h1>
+        <p className="auth__lede">Pick up where you left off.</p>
 
-        {error !== null && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <form className="form auth__form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor="email">
+              Email
+            </label>
+            <input
+              className="input"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
 
-        <button type="submit" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
+          <div className="field">
+            <label className="field__label" htmlFor="password">
+              Password
+            </label>
+            <input
+              className="input"
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+
+          {error !== null && (
+            <div className="notice notice--error" role="alert">
+              <span className="notice__body">{error}</span>
+            </div>
+          )}
+
+          <button className="btn btn--primary btn--block" type="submit" disabled={submitting}>
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+
+        <p className="auth__meta">Accounts are created by an administrator.</p>
+      </div>
     </main>
   )
 }

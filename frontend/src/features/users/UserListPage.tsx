@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { Role, UserResponse } from '../../api/types'
+import Avatar from '../../components/Avatar'
 import UserCreateForm from './UserCreateForm'
 import { listUsers, patchUser } from './api'
 
@@ -54,14 +55,30 @@ export default function UserListPage() {
     }
   }
 
+  // Nothing has loaded and nothing has failed: the list is still on its way.
+  const loading = users === null && error === null
+
   return (
-    <section className="users">
-      <div className="users-header">
-        <h2>Users</h2>
-        <button type="button" onClick={() => setShowCreate((open) => !open)}>
-          {showCreate ? 'Cancel' : 'New user'}
-        </button>
-      </div>
+    <section className="page">
+      <header className="page__head">
+        <div>
+          <p className="eyebrow">Administration</p>
+          <h2 className="page__title">Users</h2>
+          <p className="page__lede">
+            Every account in the workspace. Roles and access are changed here; nothing is ever
+            deleted, so an account's timesheets stay intact.
+          </p>
+        </div>
+        <div className="page__actions">
+          <button
+            className={showCreate ? 'btn btn--ghost' : 'btn btn--primary'}
+            type="button"
+            onClick={() => setShowCreate((open) => !open)}
+          >
+            {showCreate ? 'Close form' : 'New user'}
+          </button>
+        </div>
+      </header>
 
       {showCreate && (
         <UserCreateForm
@@ -73,64 +90,97 @@ export default function UserListPage() {
       )}
 
       {error !== null && (
-        <p className="form-error" role="alert">
+        <p className="notice notice--error" role="alert">
           {error}
         </p>
       )}
 
-      {users === null ? (
-        <p>Loading…</p>
-      ) : (
-        <table className="user-table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((user) => (
-              <tr key={user.id}>
-                <td>{user.name}</td>
-                <td>{user.email}</td>
-                <td>
-                  <select
-                    aria-label={`Role for ${user.name}`}
-                    value={user.role}
-                    disabled={busyId === user.id}
-                    onChange={(event) =>
-                      void applyChange(user.id, () =>
-                        patchUser(user.id, { role: event.target.value as Role }),
-                      )
-                    }
-                  >
-                    <option value="USER">USER</option>
-                    <option value="ADMIN">ADMIN</option>
-                  </select>
-                </td>
-                <td>{user.status}</td>
-                <td>
-                  <button
-                    type="button"
-                    disabled={busyId === user.id}
-                    onClick={() =>
-                      void applyChange(user.id, () =>
-                        patchUser(user.id, {
-                          status: user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-                        }),
-                      )
-                    }
-                  >
-                    {user.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                  </button>
-                </td>
+      {loading && (
+        <div className="card" role="status" aria-busy="true">
+          <div className="card__body skeleton-stack">
+            <span className="skeleton skeleton--line" />
+            <span className="skeleton skeleton--line" />
+            <span className="skeleton skeleton--line" />
+            <span className="visually-hidden">Loading the user list…</span>
+          </div>
+        </div>
+      )}
+
+      {users !== null && (
+        <div className="data-table__wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td data-label="Name">
+                    <span className="user-cell">
+                      <Avatar name={user.name} />
+                      <span className="user-cell__meta">
+                        <span className="user-cell__name">{user.name}</span>
+                        <span className="user-cell__email">{user.email}</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td data-label="Role">
+                    <select
+                      className="select select--compact"
+                      aria-label={`Role for ${user.name}`}
+                      value={user.role}
+                      disabled={busyId === user.id}
+                      onChange={(event) =>
+                        void applyChange(user.id, () =>
+                          patchUser(user.id, { role: event.target.value as Role }),
+                        )
+                      }
+                    >
+                      <option value="USER">USER</option>
+                      <option value="ADMIN">ADMIN</option>
+                    </select>
+                  </td>
+                  <td data-label="Status">
+                    {user.status === 'ACTIVE' ? (
+                      <span className="pill pill--sage">
+                        <span className="pill__dot" />
+                        Active
+                      </span>
+                    ) : (
+                      <span className="pill pill--muted">
+                        <span className="pill__dot" />
+                        Inactive
+                      </span>
+                    )}
+                  </td>
+                  <td data-label="Actions">
+                    <button
+                      className={
+                        user.status === 'ACTIVE' ? 'btn btn--sm btn--danger' : 'btn btn--sm'
+                      }
+                      type="button"
+                      disabled={busyId === user.id}
+                      onClick={() =>
+                        void applyChange(user.id, () =>
+                          patchUser(user.id, {
+                            status: user.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                          }),
+                        )
+                      }
+                    >
+                      {user.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )
