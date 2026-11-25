@@ -1,6 +1,6 @@
 # Poin bicara keputusan teknis (5 menit)
 
-Semua poin di bawah berasal dari [docs/decisions.md](file:///c:/dev/timesheet/docs/decisions.md)
+Semua poin di bawah berasal dari [docs/decisions.md](../decisions.md)
 dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
 
 ---
@@ -19,8 +19,8 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
   sesi; Quarkus justru lebih kuat pada OpenAPI (nol konfigurasi) dan DX testing.
 - **Catatan penting:** *hashing* password **bukan** alasan memilih Spring;
   Quarkus juga menyediakan bcrypt. Jadi jangan pakai hashing sebagai pembenaran.
-- **Bukti:** [decisions.md 2026-11-23](file:///c:/dev/timesheet/docs/decisions.md);
-  mekanisme sesi di [README §Session mechanism](file:///c:/dev/timesheet/README.md#L153-L170).
+- **Bukti:** [decisions.md 2026-11-23](../decisions.md);
+  mekanisme sesi di [README §Session mechanism](../../README.md#L153-L170).
 
 ### 2. `active` (boolean) di skema vs `status` (ACTIVE/INACTIVE) di API
 - **Konflik di dalam PRD:** §4 menulis kolom `active` (boolean); §5/FR-USER-02
@@ -29,15 +29,15 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
 - **Keputusan:** skema mengikuti §4 **verbatim** (`active BOOLEAN`); API
   mengeksposnya sebagai `status`; **pemetaan boolean ↔ string ada di lapisan
   DTO**, bukan di DB.
-- **Bukti:** [V1__init.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/migration/V1__init.sql#L14-L25),
-  [UserStatus.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/dto/UserStatus.java).
+- **Bukti:** [V1__init.sql](../../backend/src/main/resources/db/migration/V1__init.sql#L14-L25),
+  [UserStatus.java](../../backend/src/main/java/com/example/timesheet/api/dto/UserStatus.java).
 
 ### 3. Login akun nonaktif → 401 dengan pesan yang sama
 - **Keputusan:** email tak dikenal, password salah, dan akun nonaktif
   menghasilkan **401 dengan body identik** (`Invalid email or password`).
 - **Alasan:** agar login tidak membocorkan akun mana yang ada/nonaktif.
-- **Bukti:** [AuthService.authenticate()](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/AuthService.java#L45-L61),
-  [GlobalExceptionHandler](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L42-L45),
+- **Bukti:** [AuthService.authenticate()](../../backend/src/main/java/com/example/timesheet/service/AuthService.java#L45-L61),
+  [GlobalExceptionHandler](../../backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L42-L45),
   `AT01AuthTest` (9 test).
 
 ### 4. Manajemen user (P3): normalisasi email + 2 pengaman admin
@@ -46,7 +46,7 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
 - **Pengaman:** admin **tidak boleh** menonaktifkan akunnya sendiri (403), dan
   tidak boleh menghapus admin aktif terakhir (403). PRD diam soal ini → ditanya,
   bukan ditebak.
-- **Bukti:** [UserService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/UserService.java),
+- **Bukti:** [UserService.java](../../backend/src/main/java/com/example/timesheet/service/UserService.java),
   `AT02UserAdminTest` (12 test).
 
 ### 5. 404 vs 403 untuk timesheet milik orang lain ← *tanyakan ini di Q&A*
@@ -63,8 +63,8 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
   ada → 404. Admin memang boleh membaca semua baris, jadi menulis baris orang
   lain adalah kegagalan otorisasi biasa → 403.
 - **Di kode:** `TimesheetService.requireModifiable()` memilih status dari
-  `(visible, allowed)` — [TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208).
-- **Bukti:** [decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md), `AT04AuthorizationTest` (5 test).
+  `(visible, allowed)` — [TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208).
+- **Bukti:** [decisions.md 2026-11-24](../decisions.md), `AT04AuthorizationTest` (5 test).
 
 ### 6. Rekap: tanpa jalur 503 (lalu dipakai ulang di P9)
 - **Keputusan awal:** `GET /api/reports/timesheets` **tidak** punya 503; status itu
@@ -73,8 +73,8 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
 - **Disuperseded (P9):** karena CDC dijalankan, 503 kini punya sumber nyata —
   hanya saat `REPORT_SOURCE=mongo` dan MongoDB tak terbaca atau initial load
   belum selesai. Sumber PostgreSQL **tetap tidak pernah** 503.
-- **Bukti:** [decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md),
-  [MongoReportSource.requireInitialLoadFinished()](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L169-L184),
+- **Bukti:** [decisions.md 2026-11-24](../decisions.md),
+  [MongoReportSource.requireInitialLoadFinished()](../../backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L169-L184),
   `AT05ReportTest` (8 test).
 
 ### 7. P9 (CDC) — keputusan desain
@@ -93,9 +93,9 @@ dan kode nyata. Tidak ada versi, hasil, atau hash commit yang dikarang.
   `spring.mongodb.uri` — prefix lama `spring.data.mongodb.uri` **diabaikan
   diam-diam**; (b) satu key `Criteria` tak bisa menampung dua ekspresi
   (`gte` lalu `lte` pada `work_date`) — kedua batas dirangkai ke satu ekspresi.
-- **Bukti:** [decisions.md P9](file:///c:/dev/timesheet/docs/decisions.md),
-  [MongoReportSource.criteria()](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L208-L235),
-  AT-06..AT-09 di [docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md) §3.
+- **Bukti:** [decisions.md P9](../decisions.md),
+  [MongoReportSource.criteria()](../../backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L208-L235),
+  AT-06..AT-09 di [docs/test-results.md](../test-results.md) §3.
 
 ### 8. Keterbatasan yang diketahui (sebut jujur, jangan ditutupi)
 - CDC (PRD §8) **opt-in dan bersifat lab** — satu worker, satu slot, tanpa
@@ -149,7 +149,7 @@ Satu `used`, satu `fixed`, satu **`rejected`** — dan satu catatan jujur.
 
 ### B3. `rejected` — **TODO: tidak ada baris ini di PROMPT_LOG.md**
 - **Temuan:** **tidak ada** baris dengan verdict `rejected` di
-  [PROMPT_LOG.md](file:///c:/dev/timesheet/PROMPT_LOG.md). Kolom Verdict hanya
+  [PROMPT_LOG.md](../../PROMPT_LOG.md). Kolom Verdict hanya
   bernilai `used` atau `fixed`.
 - **Kandidat terdekat (tetap tercatat `used`):** baris 1 (pemilihan framework)
   menyebut *"rejected several version claims carried over from the first draft"* —
@@ -170,4 +170,4 @@ cd ..\frontend ; npm run lint ; npm run build
 ```
 
 Hasil eksekusi nyata yang dipakai dokumen-dokumen ini ada di
-[docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md).
+[docs/test-results.md](../test-results.md).

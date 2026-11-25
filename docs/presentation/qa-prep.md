@@ -2,7 +2,7 @@
 
 Setiap jawaban menyertakan **bukti**: berkas kode, dokumen, atau test yang bisa
 Anda buka saat review. Status test apa pun di bawah **disalin apa adanya** dari
-[docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md) (hasil
+[docs/test-results.md](../test-results.md) (hasil
 eksekusi nyata, bukan transkripsi dari tempat lain). Bila sebuah pertanyaan tidak
 bisa dijawab dari repositori, jawabannya ditandai **TODO**, tidak dikarang.
 
@@ -18,11 +18,11 @@ Login menaruh `SecurityContext` di `HttpSession`; klien hanya memegang cookie
 server, backend bisa **mencabut** sesi (logout/deaktivasi) seketika.
 
 **Bukti:** `securityFilterChain()` di
-[SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83);
+[SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83);
 sesi `HttpSessionSecurityContextRepository` +
 `ChangeSessionIdAuthenticationStrategy` (rotasi id saat login); konfigurasi
-timeout/cookie di [application.yml](file:///c:/dev/timesheet/backend/src/main/resources/application.yml#L18-L30);
-mekanisme didokumentasikan di [README §Session mechanism](file:///c:/dev/timesheet/README.md#L153-L170).
+timeout/cookie di [application.yml](../../backend/src/main/resources/application.yml#L18-L30);
+mekanisme didokumentasikan di [README §Session mechanism](../../README.md#L153-L170).
 
 ### Q2. Bagaimana logout dan akun nonaktif benar-benar mencabut akses?
 
@@ -33,11 +33,11 @@ dinonaktifkan saat masih login, `CurrentUserProvider.requireCurrent()`
 — persis tuntutan FR-AUTH-02 ("kehilangan akses pada request berikutnya").
 
 **Bukti:** `AuthController` (logout 204 + invalidate) di
-[AuthController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/AuthController.java);
+[AuthController.java](../../backend/src/main/java/com/example/timesheet/api/controller/AuthController.java);
 `requireCurrent()` di
-[CurrentUserProvider.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56);
+[CurrentUserProvider.java](../../backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56);
 test di `AT01AuthTest` (9 test) — lihat
-[docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md) §1.
+[docs/test-results.md](../test-results.md) §1.
 
 ### Q3. Apakah kegagalan login membocorkan akun mana yang ada atau nonaktif?
 
@@ -46,10 +46,10 @@ menghasilkan **401 dengan body identik** (`Invalid email or password`), sehingga
 login tidak menjadi oracle keberadaan akun.
 
 **Bukti:** `AuthService.authenticate()` di
-[AuthService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/AuthService.java#L45-L61)
+[AuthService.java](../../backend/src/main/java/com/example/timesheet/service/AuthService.java#L45-L61)
 (satu exception yang sama untuk ketiga kasus); pemetaannya ke 401 di
-[GlobalExceptionHandler.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L42-L45);
-keputusan dicatat di [decisions.md](file:///c:/dev/timesheet/docs/decisions.md).
+[GlobalExceptionHandler.java](../../backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L42-L45);
+keputusan dicatat di [decisions.md](../decisions.md).
 
 ### Q4. Bagaimana CSRF ditangani pada klien SPA yang memanggil API?
 
@@ -59,9 +59,9 @@ non-GET, dan request membawa `credentials: 'include'` agar cookie sesi ikut.
 Tanpa header itu backend menjawab 403.
 
 **Bukti:** `csrf.spa()` di
-[SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83);
+[SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83);
 penyalinan cookie → header di
-[client.ts](file:///c:/dev/timesheet/frontend/src/api/client.ts#L91-L116).
+[client.ts](../../frontend/src/api/client.ts#L91-L116).
 
 ---
 
@@ -75,9 +75,9 @@ flag `editable` dan mengirimkannya; UI hanya menyembunyikan tombol, keputusan
 sesungguhnya tetap di server.
 
 **Bukti:** `TimesheetDetail(entry, editable)` dan `requireModifiable()` di
-[TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208);
+[TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208);
 gating tampilan di
-[TimesheetDetailPage.tsx](file:///c:/dev/timesheet/frontend/src/features/timesheets/TimesheetDetailPage.tsx);
+[TimesheetDetailPage.tsx](../../frontend/src/features/timesheets/TimesheetDetailPage.tsx);
 test `AT04AuthorizationTest` (5 test).
 
 ### Q6. Kapan sebuah operasi pada timesheet orang lain menjawab 404 dan kapan 403?
@@ -95,9 +95,9 @@ Alasan: User tidak boleh bisa "menebak id" untuk memastikan sebuah baris ada
 adalah kegagalan otorisasi biasa (403).
 
 **Bukti:** tabel lengkap & rationale di
-[decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md);
+[decisions.md 2026-11-24](../decisions.md);
 implementasi `(visible, allowed)` di
-[TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208);
+[TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L178-L208);
 `AT04AuthorizationTest` (5 test).
 
 ---
@@ -112,11 +112,11 @@ implementasi `(visible, allowed)` di
 `requireValidDuration()` menolak null, `signum() <= 0`, dan skala desimal > 0;
 (4) DB `CHECK ck_timesheets_duration_positive (duration_minutes > 0)`.
 
-**Bukti:** [TimesheetForm.tsx](file:///c:/dev/timesheet/frontend/src/features/timesheets/TimesheetForm.tsx#L54-L71);
-[TimesheetRequest.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L32-L41);
+**Bukti:** [TimesheetForm.tsx](../../frontend/src/features/timesheets/TimesheetForm.tsx#L54-L71);
+[TimesheetRequest.java](../../backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L32-L41);
 `requireValidDuration()` di
-[TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L226-L232);
-CHECK di [V1__init.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/migration/V1__init.sql#L53-L56);
+[TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L226-L232);
+CHECK di [V1__init.sql](../../backend/src/main/resources/db/migration/V1__init.sql#L53-L56);
 `AT03TimesheetDurationTest` (22 test).
 
 ### Q8. Apakah rentang tanggal inklusif, dan apa yang terjadi bila `dateFrom > dateTo`?
@@ -125,7 +125,7 @@ CHECK di [V1__init.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/m
 **400** (`dateFrom must not be after dateTo`). `work_date` berformat `YYYY-MM-DD`.
 
 **Bukti:** `DATE_RANGE_MESSAGE` + validasi rentang di
-[TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java);
+[TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java);
 `AT05ReportTest` (8 test) dan `AT03TimesheetDurationTest`.
 
 ### Q9. Bisakah klien mengirim `user_id`/owner di body untuk menulis atas nama orang lain?
@@ -134,10 +134,10 @@ CHECK di [V1__init.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/m
 di body tidak di-bind (diabaikan). Pemilik selalu diambil dari **sesi** lewat
 `CurrentUserProvider.requireCurrent()`.
 
-**Bukti:** [TimesheetRequest.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L12-L41)
+**Bukti:** [TimesheetRequest.java](../../backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L12-L41)
 (tanpa field owner); langkah owner di
-[TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90);
-[CurrentUserProvider.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56).
+[TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90);
+[CurrentUserProvider.java](../../backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56).
 
 ---
 
@@ -151,9 +151,9 @@ cocok dengan filter **dan** izin pemanggil. Total **tidak pernah** disimpan atau
 di-cache. Respons memuat total menit **dan** format `h:mm`.
 
 **Bukti:** `TimesheetRepository.summarize()` di
-[TimesheetRepository.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java#L93-L107);
+[TimesheetRepository.java](../../backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java#L93-L107);
 `ReportService.summarize()` di
-[ReportService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/ReportService.java#L77-L84);
+[ReportService.java](../../backend/src/main/java/com/example/timesheet/service/ReportService.java#L77-L84);
 `ReportResponse` (`totalMinutes`, `totalHoursMinutes`); `AT05ReportTest` (8 test).
 
 ### Q11. Apa yang dikembalikan rekap untuk periode kosong — error atau 200?
@@ -162,9 +162,9 @@ di-cache. Respons memuat total menit **dan** format `h:mm`.
 `totalHoursMinutes = "0:00"`, dan `items = []`. Bukan 404, bukan 503.
 
 **Bukti:** keputusan "hasil kosong = 200" di
-[decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md);
+[decisions.md 2026-11-24](../decisions.md);
 langkah demo periode kosong di
-[demo-runbook.md](file:///c:/dev/timesheet/docs/presentation/demo-runbook.md) §11.
+[demo-runbook.md](../presentation/demo-runbook.md) §11.
 
 ### Q12. Kapan rekap mengembalikan 503?
 
@@ -173,10 +173,10 @@ langkah demo periode kosong di
 selesai (`snapshot_done` belum diset). Sumber **PostgreSQL tidak pernah** 503.
 
 **Bukti:** `ReportSourceUnavailableException` → 503 hanya di
-[GlobalExceptionHandler.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L135-L138);
+[GlobalExceptionHandler.java](../../backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L135-L138);
 `requireInitialLoadFinished()` di
-[MongoReportSource.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L169-L184);
-keputusan di [decisions.md](file:///c:/dev/timesheet/docs/decisions.md) (P9);
+[MongoReportSource.java](../../backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L169-L184);
+keputusan di [decisions.md](../decisions.md) (P9);
 `AT09MongoReportUnavailableTest` (1 test).
 
 ---
@@ -194,11 +194,11 @@ Controller **tidak pernah** mengembalikan entity (selalu DTO) dan
 
 **Bukti:** struktur paket `backend/src/main/java/com/example/timesheet/{api,service,persistence}`;
 `TimesheetController.create()` di
-[TimesheetController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78);
+[TimesheetController.java](../../backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78);
 aturan lapisan di
-[project_rules.md](file:///c:/dev/timesheet/.trae/rules/project_rules.md);
+[project_rules.md](../../.trae/rules/project_rules.md);
 diagram di
-[architecture.md](file:///c:/dev/timesheet/docs/presentation/architecture.md) §1.
+[architecture.md](../presentation/architecture.md) §1.
 
 ---
 
@@ -207,7 +207,7 @@ diagram di
 ### Q14. Apa yang benar-benar dijalankan, dan apa hasilnya?
 
 **Jawab:** Semua **dijalankan nyata**; angka disalin apa adanya ke
-[docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md):
+[docs/test-results.md](../test-results.md):
 
 - Backend `.\mvnw.cmd -B test` → `Tests run: 66, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (41.638 s). Rincian per kelas: AT01 9, AT02 12, AT03 22, AT04 5, AT05 8, AT09MongoReport 6, AT09MongoReportUnavailable 1, ProjectApi 2, TimesheetApplication 1.
 - Frontend `npm run lint` → `Found 0 warnings and 0 errors.`; `npm run build` → `vite v8.3.8`, `✓ 49 modules transformed`, `✓ built in 255ms`.
@@ -216,8 +216,8 @@ diagram di
 **Catatan jujur:** **tidak ada** test otomatis frontend (`vitest` ditunda);
 `README.md` menyatakan "The frontend has no test runner yet".
 
-**Bukti:** [docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md) §1–§4;
-[README §Test](file:///c:/dev/timesheet/README.md).
+**Bukti:** [docs/test-results.md](../test-results.md) §1–§4;
+[README §Test](../../README.md).
 
 ---
 
@@ -232,9 +232,9 @@ V2 yang membuat Flyway gagal). (2) Keputusan yang tidak ada di PRD **ditanyakan*
 tidak ditebak, lalu dicatat di `docs/decisions.md` (mis. aturan 404 vs 403,
 normalisasi email, pengaman admin).
 
-**Bukti:** [PROMPT_LOG.md](file:///c:/dev/timesheet/PROMPT_LOG.md) — tiga contoh
+**Bukti:** [PROMPT_LOG.md](../../PROMPT_LOG.md) — tiga contoh
 yang dipakai di
-[decisions-talking-points.md](file:///c:/dev/timesheet/docs/presentation/decisions-talking-points.md) §B:
+[decisions-talking-points.md](../presentation/decisions-talking-points.md) §B:
 `used` (baris 5, commit `f31372e`), `fixed` (baris 8, commit `e41bb6c`), dan
 **TODO** untuk `rejected` (tidak ada baris ber-verdict `rejected` di
 `PROMPT_LOG.md`).
@@ -244,7 +244,7 @@ yang dipakai di
 ## Catatan
 
 - Semua status test di dokumen ini berasal dari eksekusi nyata dan tercatat di
-  [docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md).
+  [docs/test-results.md](../test-results.md).
 - Satu-satunya **TODO** di sini adalah Q15: contoh AI ber-verdict `rejected`.
   Tambahkan satu baris baru ke `PROMPT_LOG.md` (verdict `rejected` + commit +
   cara validasi) bila contoh itu diperlukan; jangan mengarang.

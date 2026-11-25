@@ -3,7 +3,7 @@
 Dokumen ini menjelaskan arsitektur yang **benar-benar ada di repositori**
 (`backend/`, `frontend/`, `cdc/`) dan infra lokal di `docker-compose.yml`.
 Semua nama kelas, berkas, dan paket di bawah ini nyata. Diagram lengkap
-seluruh sistem ada di [docs/architecture.md](file:///c:/dev/timesheet/docs/architecture.md);
+seluruh sistem ada di [docs/architecture.md](../architecture.md);
 di sini diagramnya dipecah agar cocok untuk 5 menit pembuka.
 
 Tanda di setiap tabel: **terkonfirmasi** = barisnya terbukti dari kode/berkas
@@ -65,30 +65,30 @@ flowchart TB
 **Arti langkah 1–5 (satu request "tambah timesheet"):**
 
 1. `TimesheetForm.handleSubmit()` menyusun `TimesheetRequest` setelah
-   `validate()` lokal lolos — [TimesheetForm.tsx](file:///c:/dev/timesheet/frontend/src/features/timesheets/TimesheetForm.tsx#L73-L106).
+   `validate()` lokal lolos — [TimesheetForm.tsx](../../frontend/src/features/timesheets/TimesheetForm.tsx#L73-L106).
 2. `createTimesheet()` memanggil klien bersama dengan path
-   `TIMESHEETS_PATH = '/api/timesheets'` — [api.ts](file:///c:/dev/timesheet/frontend/src/features/timesheets/api.ts#L9-L48).
+   `TIMESHEETS_PATH = '/api/timesheets'` — [api.ts](../../frontend/src/features/timesheets/api.ts#L9-L48).
 3. `api/client.ts` mengirim `credentials: 'include'` (cookie `JSESSIONID`)
    dan menyalin cookie `XSRF-TOKEN` ke header `X-XSRF-TOKEN` untuk metode
-   non-GET — [client.ts](file:///c:/dev/timesheet/frontend/src/api/client.ts#L91-L116).
+   non-GET — [client.ts](../../frontend/src/api/client.ts#L91-L116).
 4. `SecurityFilterChain` memeriksa sesi, CSRF, dan rute; lalu
    `TimesheetController.create()` menerima `@Valid @RequestBody TimesheetRequest`
-   (validasi struktur) — [SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83),
-   [TimesheetController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78).
+   (validasi struktur) — [SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83),
+   [TimesheetController.java](../../backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78).
 5. `TimesheetService.create()` mengambil pemilik dari sesi, memvalidasi ulang
    durasi & project, lalu `saveAndFlush(entry)` menulis baris ke
-   `timesheets` — [TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90).
+   `timesheets` — [TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90).
 
 **Tepi terkonfirmasi (diagram 1):**
 
 | Tepi | Bukti |
 | --- | --- |
-| FE → `/api/timesheets` | `TIMESHEETS_PATH = '/api/timesheets'` di [api.ts](file:///c:/dev/timesheet/frontend/src/features/timesheets/api.ts#L9) |
-| `@RequestMapping("/api/timesheets")` | [TimesheetController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L41-L43) |
-| Controller → `TimesheetService` | konstruktor injeksi di [TimesheetController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L45-L49) |
-| Service → `CurrentUserProvider` | field `currentUserProvider` dipakai di `create()` [TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L81) |
-| Service → `TimesheetRepository.saveAndFlush` | [TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L89) |
-| CHECK durasi ada di DB | [V1__init.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/migration/V1__init.sql#L53-L56) |
+| FE → `/api/timesheets` | `TIMESHEETS_PATH = '/api/timesheets'` di [api.ts](../../frontend/src/features/timesheets/api.ts#L9) |
+| `@RequestMapping("/api/timesheets")` | [TimesheetController.java](../../backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L41-L43) |
+| Controller → `TimesheetService` | konstruktor injeksi di [TimesheetController.java](../../backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L45-L49) |
+| Service → `CurrentUserProvider` | field `currentUserProvider` dipakai di `create()` [TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L81) |
+| Service → `TimesheetRepository.saveAndFlush` | [TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L89) |
+| CHECK durasi ada di DB | [V1__init.sql](../../backend/src/main/resources/db/migration/V1__init.sql#L53-L56) |
 
 **Tepi terduga (diagram 1):**
 
@@ -123,12 +123,12 @@ flowchart LR
 
 | Elemen | Berkas | Catatan |
 | --- | --- | --- |
-| `anyRequest().authenticated()` | [SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L64-L74) | terkonfirmasi |
-| `/api/users` = ADMIN | [SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L71-L73) | terkonfirmasi |
-| 401/403 dari filter chain | `authenticationEntryPoint` + `accessDeniedHandler` di [SecurityConfig.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L75-L81) | terkonfirmasi |
-| Cek pemilik di Service | `requireModifiable` / `isOwner` / `isVisibleTo` di [TimesheetService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L188-L208) | terkonfirmasi |
-| Cek scope rekap di Service | `resolveUserScope` di [ReportService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/ReportService.java#L95-L103) | terkonfirmasi |
-| Pemilik = ID sesi, bukan body | `TimesheetRequest` tanpa field owner; `CurrentUserProvider.requireCurrent()` | [TimesheetRequest.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L12-L41), [CurrentUserProvider.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56) |
+| `anyRequest().authenticated()` | [SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L64-L74) | terkonfirmasi |
+| `/api/users` = ADMIN | [SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L71-L73) | terkonfirmasi |
+| 401/403 dari filter chain | `authenticationEntryPoint` + `accessDeniedHandler` di [SecurityConfig.java](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L75-L81) | terkonfirmasi |
+| Cek pemilik di Service | `requireModifiable` / `isOwner` / `isVisibleTo` di [TimesheetService.java](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L188-L208) | terkonfirmasi |
+| Cek scope rekap di Service | `resolveUserScope` di [ReportService.java](../../backend/src/main/java/com/example/timesheet/service/ReportService.java#L95-L103) | terkonfirmasi |
+| Pemilik = ID sesi, bukan body | `TimesheetRequest` tanpa field owner; `CurrentUserProvider.requireCurrent()` | [TimesheetRequest.java](../../backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L12-L41), [CurrentUserProvider.java](../../backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56) |
 | Urutan filter runtime | — | terduga (perilaku Spring, tak terlihat di kode aplikasi) |
 
 ---
@@ -158,13 +158,13 @@ sumber dari PostgreSQL ke MongoDB **tidak** memperluas data siapa pun.
 
 | Tepi | Bukti |
 | --- | --- |
-| `ReportController` → `ReportService.summarize` | [ReportController.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/ReportController.java#L41-L46) |
-| Scope ditetapkan di Service | [ReportService.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/ReportService.java#L77-L84) |
-| `PostgresReportSource` default | [PostgresReportSource.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/PostgresReportSource.java#L26-L47) |
-| `MongoReportSource` saat `mongo` | [MongoReportSource.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L91-L167) |
-| `SUM(duration_minutes)` + GROUP BY | [TimesheetRepository.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java#L93-L107) |
-| 503 hanya dari sumber Mongo | [GlobalExceptionHandler.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L135-L138), [MongoReportSource.java](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L69-L90) |
-| Sumber dipilih oleh env var | `app.report.source` / `REPORT_SOURCE` di [application.yml](file:///c:/dev/timesheet/backend/src/main/resources/application.yml#L56-L64) |
+| `ReportController` → `ReportService.summarize` | [ReportController.java](../../backend/src/main/java/com/example/timesheet/api/controller/ReportController.java#L41-L46) |
+| Scope ditetapkan di Service | [ReportService.java](../../backend/src/main/java/com/example/timesheet/service/ReportService.java#L77-L84) |
+| `PostgresReportSource` default | [PostgresReportSource.java](../../backend/src/main/java/com/example/timesheet/persistence/report/PostgresReportSource.java#L26-L47) |
+| `MongoReportSource` saat `mongo` | [MongoReportSource.java](../../backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L91-L167) |
+| `SUM(duration_minutes)` + GROUP BY | [TimesheetRepository.java](../../backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java#L93-L107) |
+| 503 hanya dari sumber Mongo | [GlobalExceptionHandler.java](../../backend/src/main/java/com/example/timesheet/api/error/GlobalExceptionHandler.java#L135-L138), [MongoReportSource.java](../../backend/src/main/java/com/example/timesheet/persistence/report/MongoReportSource.java#L69-L90) |
+| Sumber dipilih oleh env var | `app.report.source` / `REPORT_SOURCE` di [application.yml](../../backend/src/main/resources/application.yml#L56-L64) |
 
 ---
 
@@ -172,16 +172,16 @@ sumber dari PostgreSQL ke MongoDB **tidak** memperluas data siapa pun.
 
 - PostgreSQL dijalankan dari `docker/postgres/Dockerfile` sebagai
   `timesheet-postgres-logical:17` dengan `wal_level=logical` + plugin `wal2json`
-  — [docker-compose.yml](file:///c:/dev/timesheet/docker-compose.yml#L16-L39).
+  — [docker-compose.yml](../../docker-compose.yml#L16-L39).
 - MongoDB 7 (`mongo:7`) adalah target proyeksi CDC opsional
-  (PRD §8) — [docker-compose.yml](file:///c:/dev/timesheet/docker-compose.yml#L48-L59).
+  (PRD §8) — [docker-compose.yml](../../docker-compose.yml#L48-L59).
 - Skema & seed hanya lewat Flyway: `V1__init.sql` (skema),
   `V2__seed.sql` (data fiktif); Hibernate `ddl-auto: validate` —
-  [application.yml](file:///c:/dev/timesheet/backend/src/main/resources/application.yml#L10-L17).
+  [application.yml](../../backend/src/main/resources/application.yml#L10-L17).
 - CDC worker adalah proses Python terpisah (`python -m cdc_worker`) di
   `cdc/`; tidak ada kode Java yang memanggilnya — lihat
-  [cdc/cdc_worker](file:///c:/dev/timesheet/cdc/cdc_worker) dan
-  [README §CDC projection](file:///c:/dev/timesheet/README.md).
+  [cdc/cdc_worker](../../cdc/cdc_worker) dan
+  [README §CDC projection](../../README.md).
 
 ---
 

@@ -6,12 +6,12 @@ diharapkan**, dan **fallback** bila meleset.
 
 > **Catatan kejujuran.** Repositori ini **tidak** memuat skrip API (tidak ada
 > berkas `*.ps1`/`*.sh` untuk memanggil endpoint). Perintah API di bawah
-> **disusun** dari kontrak endpoint di [README §API contract](file:///c:/dev/timesheet/README.md#L105-L138)
-> dan [PRD §5](file:///c:/dev/timesheet/docs/PRD.md#L71-L86); itu bukan skrip
+> **disusun** dari kontrak endpoint di [README §API contract](../../README.md#L105-L138)
+> dan [PRD §5](../PRD.md#L71-L86); itu bukan skrip
 > yang ada di repo. Perintah `psql`, `docker`, `mvnw`, dan `npm` di bawah **ada**
 > di README.
 
-Lingkungan acuan (dari [docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md)):
+Lingkungan acuan (dari [docs/test-results.md](../test-results.md)):
 Temurin `openjdk 25.0.5`, Node `v26.13.0`, npm `11.20.0`, Docker `29.9.2`,
 container `timesheet-postgres` (`postgres:17`) dan `timesheet-mongo`
 (`mongo:7`).
@@ -92,7 +92,7 @@ aktif, `siti@example.com` USER **nonaktif**), 3 project (APOLLO & INTERNAL
 aktif, LEGACY nonaktif).
 
 **Catat id APOLLO** dari keluaran di atas (mestinya `1`) — dipakai di langkah
-berikutnya. Sumber: [V2__seed.sql](file:///c:/dev/timesheet/backend/src/main/resources/db/migration/V2__seed.sql).
+berikutnya. Sumber: [V2__seed.sql](../../backend/src/main/resources/db/migration/V2__seed.sql).
 
 ---
 
@@ -291,7 +291,7 @@ Invoke-RestMethod "$base/api/reports/timesheets?dateFrom=2030-01-01&dateTo=2030-
 
 **Harapan:** **200** dengan `totalEntries = 0`, `totalMinutes = 0`,
 `totalHoursMinutes = "0:00"`, dan `items = []` — **bukan** 404 dan **bukan** 503
-(lihat [decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md)).
+(lihat [decisions.md 2026-11-24](../decisions.md)).
 
 ---
 
@@ -342,7 +342,7 @@ Edit/Delete); `PUT` → **403** (`Only the entry's owner can change or delete it
 
 **Kebalikannya:** User membaca entri user lain → **404** (bukan 403), agar
 endpoint tidak menjadi oracle keberadaan baris. Tabel lengkap caller × operasi
-ada di [decisions.md 2026-11-24](file:///c:/dev/timesheet/docs/decisions.md); buktinya
+ada di [decisions.md 2026-11-24](../decisions.md); buktinya
 `com.example.timesheet.AT04AuthorizationTest` (5 test).
 
 ---
@@ -360,7 +360,7 @@ cd ..\backend
 # GET /api/reports/timesheets → angka identik dengan saat REPORT_SOURCE=postgres
 ```
 
-Bukti eksekusi nyata ada di [docs/test-results.md](file:///c:/dev/timesheet/docs/test-results.md) §3
+Bukti eksekusi nyata ada di [docs/test-results.md](../test-results.md) §3
 (AT-06..AT-09 semuanya `ALL STEPS PASSED`). **Jangan** jadikan ini bagian demo
 inti; scope inti tetap PostgreSQL.
 
@@ -373,18 +373,18 @@ titik; **dari mana owner ID berasal** dijelaskan di langkah 4.
 
 | # | Berkas / metode | Satu kalimat |
 | --- | --- | --- |
-| 1 | [TimesheetForm.tsx `validate()`](file:///c:/dev/timesheet/frontend/src/features/timesheets/TimesheetForm.tsx#L54-L71) | Memeriksa aturan lokal — termasuk `!/^\d+$/.test(duration)` sehingga "90" lolos, "0"/"-5"/"1.5" tidak. |
-| 2 | [TimesheetForm.tsx `handleSubmit()`](file:///c:/dev/timesheet/frontend/src/features/timesheets/TimesheetForm.tsx#L73-L106) | Menyusun `TimesheetRequest` dan memanggil `createTimesheet`; error server ditampilkan apa adanya. |
-| 3 | [features/timesheets/api.ts `createTimesheet()`](file:///c:/dev/timesheet/frontend/src/features/timesheets/api.ts#L45-L48) | `api.post(TIMESHEETS_PATH, request)` — path-nya `/api/timesheets`. |
-| 4 | [api/client.ts `request()`](file:///c:/dev/timesheet/frontend/src/api/client.ts#L91-L126) | `credentials: 'include'` + header `X-XSRF-TOKEN`; respons gagal jadi `ApiError(status, message)`. |
-| 5 | [SecurityConfig `securityFilterChain()`](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83) | Sesi + CSRF + aturan rute diperiksa sebelum controller; tanpa sesi → 401, peran salah → 403. |
-| 6 | [TimesheetController `create()`](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78) | `@Valid @RequestBody TimesheetRequest` (validasi struktur), mendelegasikan, menetapkan **201**. |
-| 7 | [TimesheetRequest](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L32-L41) | `@NotNull`/`@Positive`/`@Digits(fraction=0)`; **tidak ada field owner** — `userId` di body tidak di-bind. |
-| 8 | [TimesheetService `create()`](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90) | Dari sini owner ditentukan: `CurrentUserProvider.requireCurrent()` — **bukan** dari body. |
-| 9 | [CurrentUserProvider `requireCurrent()`](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56) | Membaca principal dari `SecurityContextHolder`, lalu **membaca ulang `active` dari DB tiap request** (FR-AUTH-02). |
-| 10 | [TimesheetService `requireValidDuration()`](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L226-L232) & `requireActiveProject()` | Validasi durasi & project diulang di Service, di samping DTO dan DB CHECK. |
-| 11 | [TimesheetRepository](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java) | `saveAndFlush(entry)` (turunan `JpaRepository`) menulis & mem-flush baris. |
-| 12 | [TimesheetEntity](file:///c:/dev/timesheet/backend/src/main/java/com/example/timesheet/persistence/entity/TimesheetEntity.java) → tabel `timesheets` | JPA memetakan entity ke tabel; CHECK `ck_timesheets_duration_positive` menjaga di DB. |
+| 1 | [TimesheetForm.tsx `validate()`](../../frontend/src/features/timesheets/TimesheetForm.tsx#L54-L71) | Memeriksa aturan lokal — termasuk `!/^\d+$/.test(duration)` sehingga "90" lolos, "0"/"-5"/"1.5" tidak. |
+| 2 | [TimesheetForm.tsx `handleSubmit()`](../../frontend/src/features/timesheets/TimesheetForm.tsx#L73-L106) | Menyusun `TimesheetRequest` dan memanggil `createTimesheet`; error server ditampilkan apa adanya. |
+| 3 | [features/timesheets/api.ts `createTimesheet()`](../../frontend/src/features/timesheets/api.ts#L45-L48) | `api.post(TIMESHEETS_PATH, request)` — path-nya `/api/timesheets`. |
+| 4 | [api/client.ts `request()`](../../frontend/src/api/client.ts#L91-L126) | `credentials: 'include'` + header `X-XSRF-TOKEN`; respons gagal jadi `ApiError(status, message)`. |
+| 5 | [SecurityConfig `securityFilterChain()`](../../backend/src/main/java/com/example/timesheet/config/SecurityConfig.java#L52-L83) | Sesi + CSRF + aturan rute diperiksa sebelum controller; tanpa sesi → 401, peran salah → 403. |
+| 6 | [TimesheetController `create()`](../../backend/src/main/java/com/example/timesheet/api/controller/TimesheetController.java#L72-L78) | `@Valid @RequestBody TimesheetRequest` (validasi struktur), mendelegasikan, menetapkan **201**. |
+| 7 | [TimesheetRequest](../../backend/src/main/java/com/example/timesheet/api/dto/request/TimesheetRequest.java#L32-L41) | `@NotNull`/`@Positive`/`@Digits(fraction=0)`; **tidak ada field owner** — `userId` di body tidak di-bind. |
+| 8 | [TimesheetService `create()`](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L78-L90) | Dari sini owner ditentukan: `CurrentUserProvider.requireCurrent()` — **bukan** dari body. |
+| 9 | [CurrentUserProvider `requireCurrent()`](../../backend/src/main/java/com/example/timesheet/service/CurrentUserProvider.java#L40-L56) | Membaca principal dari `SecurityContextHolder`, lalu **membaca ulang `active` dari DB tiap request** (FR-AUTH-02). |
+| 10 | [TimesheetService `requireValidDuration()`](../../backend/src/main/java/com/example/timesheet/service/TimesheetService.java#L226-L232) & `requireActiveProject()` | Validasi durasi & project diulang di Service, di samping DTO dan DB CHECK. |
+| 11 | [TimesheetRepository](../../backend/src/main/java/com/example/timesheet/persistence/repository/TimesheetRepository.java) | `saveAndFlush(entry)` (turunan `JpaRepository`) menulis & mem-flush baris. |
+| 12 | [TimesheetEntity](../../backend/src/main/java/com/example/timesheet/persistence/entity/TimesheetEntity.java) → tabel `timesheets` | JPA memetakan entity ke tabel; CHECK `ck_timesheets_duration_positive` menjaga di DB. |
 
 **Jawaban "dari mana owner ID berasal" (satu kalimat, untuk review):** owner =
 ID user dari **sesi login**, dibaca lewat `CurrentUserProvider.requireCurrent()`
